@@ -1,103 +1,80 @@
-# Waqtuk — Phase 4 Front-End
+# Waqtuk
 
-Waqtuk is a React front-end prototype for tracking time, managing weekly goals, and sharing selected progress with a mentor. It provides student, mentor, and administrator interfaces, with light/dark themes and responsive layouts.
+Student time and productivity tracker (SWE363, Team 15, Section 02). Phase 4 is the React front-end (`src/`). Phase 5 is the back-end (`server/`): Node.js, Express and MongoDB with Mongoose.
 
-**SWE 363 · Team 15 · Section 2 · Milestone 4 (Front-End)**
+## Requirements
 
-Repository: https://github.com/sq999o/waqtuk
+- Node.js 20 or newer
+- MongoDB, either a local instance or a MongoDB Atlas cluster
 
-## Requirements and installation
-
-Use Node.js 24 (or a version satisfying `^20.19.0 || >=22.12.0`) and npm.
-
-```bash
-git clone https://github.com/sq999o/waqtuk.git
-cd waqtuk
-npm ci
-npm run dev
-```
-
-Open the local address printed by Vite, normally http://localhost:5173/.
-No API keys, environment variables, database installation, or backend service are required for this prototype.
-
-## Demo accounts
-
-These are public demonstration credentials only. Do not enter real passwords or sensitive information.
-
-| Role | Email | Password | Home |
-|---|---|---|---|
-| Student | student@example.com | Password1 | /dashboard |
-| Mentor | mentor@example.com | Password1 | /mentor |
-| Administrator | admin@example.com | Password1 | /admin |
-
-Additional seed users support sharing and account-status scenarios. The third mentor is `mentor.c@example.com`, with password `Password1`.
-
-## Usage
-
-- **Student:** sign in or register; record/edit/delete activities; manage categories and weekly goals; inspect the dashboard, calendar, and reports; use the report print action to save a PDF; request or revoke mentor sharing; read/report mentor feedback; update a profile and read announcements.
-- **Mentor:** accept or decline sharing requests; search shared students; view data within the approved scope and dates; provide goal feedback; end sharing; read announcements and update a profile.
-- **Administrator:** inspect usage; search/edit/suspend/reactivate accounts; manage default categories; moderate reported feedback; manage announcements.
-
-For example, sign in as the student, request sharing with Mentor C, sign out, then sign in as Mentor C in the **same browser and origin** to accept the request. Return to the student account to inspect the updated status.
-
-Switch the theme using the interface theme control. Development-only tools and the `/components` gallery are available under `npm run dev`; they are excluded from production builds.
-
-## Data and prototype boundaries
-
-Data is initialized from `src/data/*.json` and persisted in browser `localStorage`. Account switching within the same browser/origin uses the same saved dataset. This is a client-side academic prototype, not production authentication, server authorization, or cross-device synchronization. Seed passwords are demo data.
-
-Changes survive reloads when storage is available. A changed seed dataset resets saved data. For a fresh demonstration, use a new browser profile or clear this application's site data (this removes local edits and the session). The reference dataset uses the week **2–8 November 2026**; choose that date range when comparing reference totals.
-
-## Validation and production preview
+## Run the back-end
 
 ```bash
-npm run check:contracts
-npm run build
-npm run preview
+cd server
+npm install
+npm run seed      # fills MongoDB from src/data/*.json (run again to reset the data)
+npm start         # http://localhost:8080
 ```
 
-The contract check validates exports, routes, provider ordering, data shapes, IDs, and selected UI rendering. It is not a substitute for manually testing all user journeys. Preview serves the generated `dist/` build locally; run the build first. Static hosting must fall back to `index.html` for client-side routes.
+Check it: open http://localhost:8080/api/health, the answer is `{"ok":true}`.
 
-## Frameworks and dependencies
+Run the front-end as in Phase 4 (`npm run dev` in the repository root).
 
-| Dependency | Declared version | Purpose |
-|---|---|---|
-| React / React DOM | ^19.2.0 | Components and rendering |
-| React Router DOM | 6.30.6 | Role-based client routing |
-| Vite | 8.3.6 | Development server and production build |
-| @vitejs/plugin-react | 6.2.1 | React build integration |
+## Environment variables
 
-Styling uses CSS. The committed `package-lock.json` determines installed dependency versions; use `npm ci`.
+Both are optional.
 
-## Repository organization
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `MONGODB_URI` | `mongodb://127.0.0.1:27017/waqtuk` | MongoDB connection string |
+| `PORT` | `8080` | Port of the server |
 
-- `src/pages/`: student, mentor, administrator, authentication, and development pages.
-- `src/components/`: reusable UI and chart components.
-- `src/context/`: authentication, data, theme, toast providers, actions, and selectors.
-- `src/layouts/`: navigation and page shells.
-- `src/utils/`: dates, statistics, goals, IDs, and validation.
-- `src/data/`: demonstration seed data.
-- `src/styles/`: shared styles and theme tokens.
-- `scripts/check-contracts.mjs`: integration contract checks.
-- `design/reference.pdf`: supplied visual reference.
-- `docs/`: integration notes and original team agreements.
-- `AI_USAGE.md`: Phase 4 AI assistance disclosure.
+To use Atlas: copy `server/.env.example` to `server/.env`, put your own connection string in it, and run `npm run start:env` (it uses Node's `--env-file` flag). `.env` is ignored by Git. Never commit or share a connection string.
 
-`.gitignore` excludes dependency installations, build outputs, logs, and local environment files.
+## Seed accounts (mock data)
 
-## Team and responsibilities
+| Role | Email | Password |
+| --- | --- | --- |
+| Student | student@example.com | Password1 |
+| Mentor | mentor@example.com | Password1 |
+| Administrator | admin@example.com | Password1 |
 
-| Developer | Member | Responsibilities |
-|---|---|---|
-| Dev 1 | Hammad Albalawi (team leader) | Activities, calendar, dashboard, reports, admin usage dashboard, time/statistics helpers, shared theme and toast components |
-| Dev 2 | Fahad Altuwayjiri | Categories, announcements, profiles, data provider, form controls, sidebar |
-| Dev 3 | Abdallah Al-Mogbel | Goals, feedback, moderation, mentor student/goal views, dialogs, table, app shell |
-| Dev 4 | Saeed Ibrahim Alorayj | Initial repository scaffold, authentication and routing, accounts and sharing logic, login/sharing/mentor request and student-list pages, admin users, donut chart, stat card, empty state, integration documentation |
+## How requests are authenticated
 
-Each member contributes through their own GitHub account and task branch (`dev1/`, `dev2/`, `dev3/`, `dev4/`). Changes are reviewed and merged through pull requests. Original Phase 0 handoff documents are historical references, not the current application status.
+`POST /api/auth/login` returns the user. The front-end sends the user's id in the header `X-User-Id` on every other request. This follows the course material and is not production security: passwords are stored as plain text in the mock data and anyone who knows an id can send it. A real deployment would add hashed passwords and signed tokens.
 
-## Design reference and submission
+## Folder structure
 
-The supplied visual reference is [design/reference.pdf](design/reference.pdf). The course additionally requires a **reference Figma file**; the team must include its view-only URL in the Blackboard submission. An interactive Figma prototype is optional. The PDF does not replace the reference Figma requirement.
+```text
+server/
+  server.js, db.js        server and database connection
+  models/                 Mongoose schemas (one per collection)
+  routes/                 Express routers (one per slice)
+  validators/             input checks and error messages
+  middleware/             currentUser, requireRole
+  shared/                 helpers shared by all routes (time, stats, goals, access)
+  seed/run.js             loads the seed data
+  http/                    REST Client test files (one per slice)
+  test/                   unit tests of the helpers (npm test)
+docs/                     API documentation
+src/                      React front-end (src/api = calls to the back-end)
+```
 
-Submit the repository URL, the signed team AI declaration, and the complete AI evidence archive through Blackboard. The declaration and evidence include every member's actual AI use; `AI_USAGE.md` does not replace these attachments.
+## API documentation
+
+Every error is `{ "error": "message" }`. Status codes: 200, 201, 204, 400 (validation), 401 (not signed in), 403 (not allowed or suspended), 404 (not found).
+
+- [Activities, dashboard, reports and usage](docs/api-activity.md)
+- [Categories, announcements and profile](docs/api-catalog.md)
+- [Goals, feedback, moderation and mentor views](docs/api-goals.md)
+- [Accounts and sharing](docs/api-accounts.md)
+- Read-only lists (kit): `GET /api/lookups/categories`, `GET /api/lookups/users`, `GET /api/lookups/shared-students`
+
+## Tests
+
+- `npm test` (in `server/`) checks the helper functions.
+- Each slice has a REST Client file in `server/http/` that exercises every endpoint and every documented error.
+
+## AI usage
+
+See `AI_USAGE.md`.
