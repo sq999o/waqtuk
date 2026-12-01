@@ -4,10 +4,14 @@ const express = require("express");
 const Category = require("../models/Category");
 const Activity = require("../models/Activity");
 const Goal = require("../models/Goal");
+const Announcement = require("../models/Announcement");
 const currentUser = require("../middleware/currentUser");
 const requireRole = require("../middleware/requireRole");
-const { validateCategoryName, validateCategoryDelete, validateActive } = require("../validators/category");
+const {
+  messages, validateCategoryName, validateCategoryDelete, validateActive, validateAnnouncement
+} = require("../validators/category");
 const { makeId } = require("../shared/ids");
+const { TODAY } = require("../shared/time");
 const { clean, cleanAll } = require("../shared/clean");
 const { fail, failFromException } = require("../shared/http");
 
@@ -252,6 +256,137 @@ router.put("/admin/categories/:id/active", async function (req, res) {
     await Category.updateOne({ id: category.id }, { $set: { active: active } });
 
     const saved = await Category.findOne({ id: category.id });
+
+    res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Announcements: /api/announcements (students and mentors), /api/admin/announcements
+// ---------------------------------------------------------------------------------------------
+
+// Newest first; two items of the same day keep the order they were created in.
+const NEWEST_FIRST = { date: -1, _id: 1 };
+
+// The audience value that each role reads, besides "all".
+const AUDIENCE_OF_ROLE = { student: "students", mentor: "mentors" };
+
+router.get("/announcements", currentUser, requireRole("student", "mentor"), async function (req, res) {
+  try {
+    const audience = AUDIENCE_OF_ROLE[req.user.role];
+    const announcements = await Announcement.find({
+      status: "published",
+      audience: { $in: [audience, "all"] }
+    }).sort(NEWEST_FIRST);
+
+    res.json(cleanAll(announcements));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.use("/admin/announcements", currentUser, requireRole("admin"));
+
+// Every announcement, drafts and unpublished ones included.
+router.get("/admin/announcements", async function (req, res) {
+  try {
+    const announcements = await Announcement.find({}).sort(NEWEST_FIRST);
+
+    res.json(cleanAll(announcements));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// A new announcement is always a draft dated today (same as Phase 4).
+router.post("/admin/announcements", async function (req, res) {
+  try {
+    const body = req.body;
+    const check = validateAnnouncement(body);
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    const announcement = await Announcement.create({
+      id: makeId("n"),
+      title: body.title.trim(),
+      body: body.body.trim(),
+      audience: body.audience,
+      status: "draft",
+      date: TODAY
+    });
+
+    res.status(201).json(clean(announcement));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Changes title, body and audience; a field that is not sent keeps its value. The status stays.
+router.put("/admin/announcements/:id", async function (req, res) {
+  try {
+    const announcement = await Announcement.findOne({ id: req.params.id });
+
+    if (announcement === null) return fail(res, 404, "Not found.");
+
+    const pick = (value, oldValue) => (value === undefined ? oldValue : value);
+    const merged = {
+      title: pick(req.body.title, announcement.title),
+      body: pick(req.body.body, announcement.body),
+      audience: pick(req.body.audience, announcement.audience)
+    };
+    const check = validateAnnouncement(merged);
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    await Announcement.updateOne({ id: announcement.id }, {
+      $set: { title: merged.title.trim(), body: merged.body.trim(), audience: merged.audience }
+    });
+
+    const saved = await Announcement.findOne({ id: announcement.id });
+
+    res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Publishing (again) sets the publication date to today.
+router.put("/admin/announcements/:id/publish", async function (req, res) {
+  try {
+    const announcement = await Announcement.findOne({ id: req.params.id });
+
+    if (announcement === null) return fail(res, 404, "Not found.");
+
+    await Announcement.updateOne({ id: announcement.id }, { $set: { status: "published", date: TODAY } });
+
+    const saved = await Announcement.findOne({ id: announcement.id });
+
+    res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Only a published announcement can be unpublished (same as Phase 4).
+router.put("/admin/announcements/:id/unpublish", async function (req, res) {
+  try {
+    const announcement = await Announcement.findOne({ id: req.params.id });
+
+    if (announcement === null) return fail(res, 404, "Not found.");
+
+    if (announcement.status !== "published") return fail(res, 400, messages.announcementUnavailable);
+
+    await Announcement.updateOne({ id: announcement.id }, { $set: { status: "unpublished" } });
+
+    const saved = await Announcement.findOne({ id: announcement.id });
 
     res.json(clean(saved));
   }
