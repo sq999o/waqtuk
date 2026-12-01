@@ -1,11 +1,12 @@
-// ProfileCard: name and email editing, read-only role and Log Out. Used by Profile and MentorProfile. Owner: Dev 2.
-import { useState } from 'react';
+// ProfileCard: name and email editing (GET and PUT /api/me), read-only role and Log Out.
+// Used by Profile and MentorProfile. Owner: Dev 2.
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Icon, Input } from '../../../components/ui';
+import { Alert, Button, Card, Icon, Input } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
-import { useData } from '../../../context/DataContext';
 import { useToast } from '../../../context/ToastContext';
 import { MESSAGES } from '../../../utils/validators';
+import { getMe, updateMe } from '../../../api/catalog';
 import './ProfileCard.css';
 
 const ROLE_LABELS = { student: 'Student', mentor: 'Academic Mentor', admin: 'Administrator' };
@@ -20,24 +21,38 @@ function errorField(error, values) {
 }
 
 export default function ProfileCard({ className = '' }) {
-  const { currentUser, updateProfile } = useData();
-  const { signOut } = useAuth();
+  const { userId, signOut } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [values, setValues] = useState({ name: currentUser?.name ?? '', email: currentUser?.email ?? '' });
-  const [error, setError] = useState(null); // { field, text }
+  const [user, setUser] = useState(null); // the profile as the server sends it (no password)
+  const [values, setValues] = useState({ name: '', email: '' });
+  const [error, setError] = useState(null); // { field, text }; field 'form' = a load error
+
+  async function load() {
+    const res = await getMe(userId);
+    if (!res.ok) { setError({ field: 'form', text: res.error }); return; }
+    setUser(res.data);
+    setValues({ name: res.data.name, email: res.data.email });
+    setError(null);
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId]);
 
   function change(field, value) {
     setValues({ ...values, [field]: value });
     if (error?.field === field) setError(null);
   }
 
-  function save(event) {
+  async function save(event) {
     event.preventDefault();
-    const result = updateProfile(values);
-    if (!result.ok) { setError({ field: errorField(result.error, values), text: result.error }); return; }
-    setValues({ name: result.user.name, email: result.user.email });
+    const res = await updateMe(userId, values);
+    if (!res.ok) { setError({ field: errorField(res.error, values), text: res.error }); return; }
+    // The server trims the name and lower-cases the email; show what it saved.
+    setUser(res.data);
+    setValues({ name: res.data.name, email: res.data.email });
     toast.show(MESSAGES.accountProfileUpdated);
   }
 
@@ -54,8 +69,9 @@ export default function ProfileCard({ className = '' }) {
         <Input label="Email" type="email" required placeholder="email@example.com" value={values.email}
           autoComplete="email" error={error?.field === 'email' ? error.text : undefined}
           onChange={(e) => change('email', e.target.value)} />
-        <Input label="Role" value={ROLE_LABELS[currentUser?.role] ?? ''} disabled readOnly
+        <Input label="Role" value={ROLE_LABELS[user?.role] ?? ''} disabled readOnly
           hint="Your role cannot be changed." />
+        {error?.field === 'form' && <Alert tone="danger">{error.text}</Alert>}
         <div className="wq-profile-card-buttons">
           <Button type="submit">Save Changes</Button>
           <Button variant="secondary" iconLeft={<Icon name="log-out" size={18} />} onClick={logOut}>Log Out</Button>
