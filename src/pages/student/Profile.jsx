@@ -1,7 +1,8 @@
-// Profile: the student's details and the announcements for students. Owner: Dev 2.
+// Profile: the student's details and the announcements for students, from the API. Owner: Dev 2.
 import { useEffect, useState } from 'react';
-import { Card, EmptyState, PageHeader } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { Alert, Card, EmptyState, PageHeader } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
+import { listAnnouncements } from '../../api/catalog';
 import { formatDateShort } from '../../utils/time';
 import ProfileCard from './profile/ProfileCard';
 import './Profile.css';
@@ -10,12 +11,23 @@ import './Profile.css';
 const dateLabel = (date) => `${formatDateShort(date)} ${date.slice(0, 4)}`;
 
 export default function Profile() {
-  const { announcementsFor } = useData();
+  const { userId } = useAuth();
+  // Published announcements for students or all users, newest first, from the server.
+  const [announcements, setAnnouncements] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
 
   useEffect(() => { document.title = 'Profile and announcements · Waqtuk'; }, []);
 
-  const announcements = typeof announcementsFor === 'function' ? announcementsFor('students') : [];
+  async function load() {
+    const res = await listAnnouncements(userId);
+    if (res.ok) { setAnnouncements(res.data); setLoadError(''); }
+    else setLoadError(res.error);
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId]);
   // The first announcement is selected at the start.
   const selected = announcements.find((a) => a.id === selectedId) || announcements[0];
 
@@ -29,6 +41,7 @@ export default function Profile() {
         {/* The bell links to /profile#announcements, so this id must stay. */}
         <div id="announcements" className="wq-profile-announcements">
           <Card title="Announcements">
+            {loadError && <Alert tone="danger">{loadError}</Alert>}
             {announcements.length === 0 ? (
               <EmptyState title="No announcements available." />
             ) : (
