@@ -1,15 +1,22 @@
-// AdminCategories: the administrator adds, renames, deactivates and reactivates default categories. Owner: Dev 2.
+// AdminCategories: the administrator adds, renames, deactivates and reactivates default categories (API). Owner: Dev 2.
 import { useEffect, useState } from 'react';
 import {
   Alert, Badge, Button, Card, CategoryDot, ConfirmDialog, Icon, Input, Modal, PageHeader, Table,
 } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  addDefaultCategory, listDefaultCategories, renameDefaultCategory, setCategoryActive,
+} from '../../api/catalog';
 import './AdminCategories.css';
 
 export default function AdminCategories() {
-  const { categories = [], addDefaultCategory, renameDefaultCategory, setCategoryActive } = useData();
+  const { userId } = useAuth();
   const toast = useToast();
+
+  // Every default category, active or not, as the server sends it.
+  const [defaults, setDefaults] = useState([]);
+  const [loadError, setLoadError] = useState('');
 
   // form: null (closed) or { id, name, error }; id is null when adding.
   const [form, setForm] = useState(null);
@@ -18,21 +25,33 @@ export default function AdminCategories() {
 
   useEffect(() => { document.title = 'Default categories · Waqtuk'; }, []);
 
-  const defaults = categories.filter((c) => c.type === 'default');
-
-  function saveForm(event) {
-    event.preventDefault();
-    const result = form.id ? renameDefaultCategory(form.id, form.name) : addDefaultCategory(form.name);
-    if (!result.ok) { setForm({ ...form, error: result.error }); return; }
-    toast.show('Category saved.');
-    setForm(null);
+  async function load() {
+    const res = await listDefaultCategories(userId);
+    if (res.ok) { setDefaults(res.data); setLoadError(''); }
+    else setLoadError(res.error);
   }
 
-  function confirmToggle() {
-    const result = setCategoryActive(toggling.id, !toggling.active);
-    if (!result.ok) toast.show(result.error, 'error');
+  useEffect(() => {
+    load();
+  }, [userId]);
+
+  async function saveForm(event) {
+    event.preventDefault();
+    const res = form.id
+      ? await renameDefaultCategory(userId, form.id, form.name)
+      : await addDefaultCategory(userId, form.name);
+    if (!res.ok) { setForm({ ...form, error: res.error }); return; }
+    toast.show('Category saved.');
+    setForm(null);
+    await load();
+  }
+
+  async function confirmToggle() {
+    const res = await setCategoryActive(userId, toggling.id, !toggling.active);
+    if (!res.ok) toast.show(res.error, 'error');
     else toast.show(toggling.active ? 'Category deactivated.' : 'Category reactivated.');
     setToggling(null);
+    await load();
   }
 
   const columns = [
@@ -68,6 +87,8 @@ export default function AdminCategories() {
         actions={<Button iconLeft={<Icon name="plus" size={18} />}
           onClick={() => setForm({ id: null, name: '', error: '' })}>Add Category</Button>}
       />
+
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <Card title="Default category list">
         <Table columns={columns} rows={defaults} emptyText="No default categories yet." />

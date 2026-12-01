@@ -1,10 +1,13 @@
-// AdminAnnouncements: the administrator writes, publishes and unpublishes announcements. Owner: Dev 2.
+// AdminAnnouncements: the administrator writes, publishes and unpublishes announcements (API). Owner: Dev 2.
 import { useEffect, useState } from 'react';
 import {
   Alert, Badge, Button, Card, ConfirmDialog, Input, PageHeader, Select, Table, Textarea,
 } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  createAnnouncement, listAllAnnouncements, publishAnnouncement, unpublishAnnouncement, updateAnnouncement,
+} from '../../api/catalog';
 import { MESSAGES } from '../../utils/validators';
 import './AdminAnnouncements.css';
 
@@ -32,8 +35,12 @@ function fieldOf(error) {
 }
 
 export default function AdminAnnouncements() {
-  const { announcements = [], saveAnnouncement, publishAnnouncement, unpublishAnnouncement } = useData();
+  const { userId } = useAuth();
   const toast = useToast();
+
+  // Every announcement, newest first, as the server sends it.
+  const [rows, setRows] = useState([]);
+  const [loadError, setLoadError] = useState('');
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState(null); // { field, text }
@@ -41,7 +48,15 @@ export default function AdminAnnouncements() {
 
   useEffect(() => { document.title = 'Announcements · Waqtuk'; }, []);
 
-  const rows = [...announcements].sort((a, b) => b.date.localeCompare(a.date));
+  async function load() {
+    const res = await listAllAnnouncements(userId);
+    if (res.ok) { setRows(res.data); setLoadError(''); }
+    else setLoadError(res.error);
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId]);
 
   function change(field, value) {
     setForm({ ...form, [field]: value });
@@ -53,26 +68,32 @@ export default function AdminAnnouncements() {
     setError(null);
   }
 
-  // Save Draft keeps an edited item's status; Publish saves and then publishes it.
-  function submit(publish) {
-    const saved = saveAnnouncement(form);
+  // Save Draft creates a draft (or edits and keeps the status); Publish saves and then publishes it.
+  async function submit(publish) {
+    const fields = { title: form.title, body: form.body, audience: form.audience };
+    const saved = form.id
+      ? await updateAnnouncement(userId, form.id, fields)
+      : await createAnnouncement(userId, fields);
     if (!saved.ok) { setError({ field: fieldOf(saved.error), text: saved.error }); return; }
     if (publish) {
-      const published = publishAnnouncement(saved.id);
-      if (!published.ok) { setError({ field: 'form', text: published.error }); return; }
+      const published = await publishAnnouncement(userId, saved.data.id);
+      if (!published.ok) { setError({ field: 'form', text: published.error }); await load(); return; }
     }
     toast.show(publish ? 'Announcement published.' : MESSAGES.announcementSaved);
     resetForm();
+    await load();
   }
 
-  function runRowAction(action, id, success) {
-    const result = action(id);
-    toast.show(result.ok ? success : result.error, result.ok ? 'success' : 'error');
+  async function runRowAction(action, id, success) {
+    const res = await action(userId, id);
+    toast.show(res.ok ? success : res.error, res.ok ? 'success' : 'error');
+    await load();
   }
 
-  function confirmUnpublish() {
-    runRowAction(unpublishAnnouncement, unpublishing.id, 'Announcement unpublished.');
+  async function confirmUnpublish() {
+    const id = unpublishing.id;
     setUnpublishing(null);
+    await runRowAction(unpublishAnnouncement, id, 'Announcement unpublished.');
   }
 
   const columns = [
@@ -108,6 +129,7 @@ export default function AdminAnnouncements() {
   return (
     <div className="wq-admin-announcements">
       <PageHeader title="Announcements" subtitle="Write, publish and unpublish messages for students and mentors." />
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <div className="wq-g wq-admin-announcements-grid">
         <Card title="Announcements">
