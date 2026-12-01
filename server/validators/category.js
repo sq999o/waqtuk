@@ -18,6 +18,8 @@ const messages = {
   announcementTitleRequired: "Title is required.",
   announcementMessageRequired: "Message is required.",
   announcementInvalidAudience: "Invalid audience: choose Students, Mentors or All users.",
+  // Unpublishing an announcement that is not published (Phase 4 unpublishAnnouncement)
+  announcementUnavailable: "Announcement unavailable: it was removed or changed.",
 
   // Profile (Phase 4 updateProfile: students and mentors see different texts)
   profileRequired: "Name and email are required.",
