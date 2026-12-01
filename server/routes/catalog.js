@@ -5,10 +5,11 @@ const Category = require("../models/Category");
 const Activity = require("../models/Activity");
 const Goal = require("../models/Goal");
 const Announcement = require("../models/Announcement");
+const User = require("../models/User");
 const currentUser = require("../middleware/currentUser");
 const requireRole = require("../middleware/requireRole");
 const {
-  messages, validateCategoryName, validateCategoryDelete, validateActive, validateAnnouncement
+  messages, validateCategoryName, validateCategoryDelete, validateActive, validateAnnouncement, validateProfile
 } = require("../validators/category");
 const { makeId } = require("../shared/ids");
 const { TODAY } = require("../shared/time");
@@ -389,6 +390,56 @@ router.put("/admin/announcements/:id/unpublish", async function (req, res) {
     const saved = await Announcement.findOne({ id: announcement.id });
 
     res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Profile of the signed-in user: /api/me (every role)
+// ---------------------------------------------------------------------------------------------
+
+// The user as the page sees it: no _id, no __v and never the password.
+function publicUser(user) {
+  const record = clean(user);
+
+  delete record.password;
+
+  return record;
+}
+
+router.get("/me", currentUser, async function (req, res) {
+  try {
+    res.json(publicUser(req.user));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Only name and email can change; a field that is not sent keeps its value.
+// The role, status and password in the body are ignored.
+router.put("/me", currentUser, async function (req, res) {
+  try {
+    const user = req.user;
+    const pick = (value, oldValue) => (value === undefined ? oldValue : value);
+    const changes = {
+      name: pick(req.body.name, user.name),
+      email: pick(req.body.email, user.email)
+    };
+    const users = await User.find({});
+    const check = validateProfile(changes, { user: user, users: users });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    await User.updateOne({ id: user.id }, {
+      $set: { name: changes.name.trim(), email: changes.email.trim().toLowerCase() }
+    });
+
+    const saved = await User.findOne({ id: user.id });
+
+    res.json(publicUser(saved));
   }
   catch (ex) {
     failFromException(res, ex);
