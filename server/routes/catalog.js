@@ -6,7 +6,7 @@ const Activity = require("../models/Activity");
 const Goal = require("../models/Goal");
 const currentUser = require("../middleware/currentUser");
 const requireRole = require("../middleware/requireRole");
-const { validateCategoryName, validateCategoryDelete } = require("../validators/category");
+const { validateCategoryName, validateCategoryDelete, validateActive } = require("../validators/category");
 const { makeId } = require("../shared/ids");
 const { clean, cleanAll } = require("../shared/clean");
 const { fail, failFromException } = require("../shared/http");
@@ -166,6 +166,94 @@ router.delete("/categories/:id", async function (req, res) {
     await Category.deleteOne({ id: category.id });
 
     res.sendStatus(204);
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Default categories (administrator): /api/admin/categories
+// ---------------------------------------------------------------------------------------------
+router.use("/admin/categories", currentUser, requireRole("admin"));
+
+// Every default category, active or not, in seed order.
+router.get("/admin/categories", async function (req, res) {
+  try {
+    const defaults = await Category.find({ type: "default" }).sort(SEED_ORDER);
+
+    res.json(cleanAll(defaults));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.post("/admin/categories", async function (req, res) {
+  try {
+    const name = req.body.name;
+    const categories = await Category.find({});
+    const check = validateCategoryName(name, { categories: categories, ownerId: null });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    const defaults = categories.filter(c => c.type === "default");
+    const category = await Category.create({
+      id: makeId("c"),
+      name: name.trim(),
+      color: nextColor(defaults),
+      type: "default",
+      active: true,
+      ownerId: null
+    });
+
+    res.status(201).json(clean(category));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.put("/admin/categories/:id", async function (req, res) {
+  try {
+    const category = await Category.findOne({ id: req.params.id, type: "default" });
+
+    if (category === null) return fail(res, 404, "Not found.");
+
+    const name = req.body.name;
+    const categories = await Category.find({});
+    const check = validateCategoryName(name, { categories: categories, ownerId: null, exceptId: category.id });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    await Category.updateOne({ id: category.id }, { $set: { name: name.trim() } });
+
+    const saved = await Category.findOne({ id: category.id });
+
+    res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Body { "active": false } hides the category from the students' lists; their old records keep it.
+router.put("/admin/categories/:id/active", async function (req, res) {
+  try {
+    const active = req.body.active;
+    const check = validateActive(active);
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    const category = await Category.findOne({ id: req.params.id, type: "default" });
+
+    if (category === null) return fail(res, 404, "Not found.");
+
+    await Category.updateOne({ id: category.id }, { $set: { active: active } });
+
+    const saved = await Category.findOne({ id: category.id });
+
+    res.json(clean(saved));
   }
   catch (ex) {
     failFromException(res, ex);
