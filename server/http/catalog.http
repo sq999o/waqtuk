@@ -1,0 +1,395 @@
+# catalog.http - tests of the catalog slice (categories, announcements, profile). Owner: Dev 2.
+# VS Code extension "REST Client": click "Send Request" above each request.
+# Run the file from top to bottom after `npm run seed` (some requests change the data).
+# The number in [ ] is the status each request must return.
+# Users: s1 student, s2 another student, m1 mentor, a1 admin, s5 suspended student.
+
+@host = http://localhost:8080/api
+
+#############################################################################################
+# Student categories: /api/categories
+#############################################################################################
+
+### [200] List my categories: active defaults first, then my own (Commute is inactive, so hidden)
+GET {{host}}/categories
+X-User-Id: s1
+
+### [401] No header
+GET {{host}}/categories
+
+### [403] A mentor cannot use the student routes
+GET {{host}}/categories
+X-User-Id: m1
+
+### [403] Suspended student
+GET {{host}}/categories
+X-User-Id: s5
+
+### [201] Add a category (the name is trimmed, ownerId comes from the header)
+# @name music
+POST {{host}}/categories
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "  Music  " }
+
+### [400] Empty name
+POST {{host}}/categories
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "   " }
+
+### [400] Duplicate of my own category (case does not matter)
+POST {{host}}/categories
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "music" }
+
+### [400] Duplicate of a default category
+POST {{host}}/categories
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "Study" }
+
+### [200] Rename my category
+PUT {{host}}/categories/{{music.response.body.id}}
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "Songs" }
+
+### [400] Rename to an empty name
+PUT {{host}}/categories/{{music.response.body.id}}
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "" }
+
+### [400] Rename to a name I already use
+PUT {{host}}/categories/{{music.response.body.id}}
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "Reading" }
+
+### [403] Rename a default category
+PUT {{host}}/categories/cat-study
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "Learning" }
+
+### [403] Rename another student's category
+PUT {{host}}/categories/{{music.response.body.id}}
+X-User-Id: s2
+Content-Type: application/json
+
+{ "name": "Mine now" }
+
+### [404] Rename a category that does not exist
+PUT {{host}}/categories/c-missing
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "X" }
+
+### [200] Usage of Reading before the delete: 4 activities and 1 goal
+GET {{host}}/categories/cat-reading/usage
+X-User-Id: s1
+
+### [404] Usage of another student's category
+GET {{host}}/categories/cat-reading/usage
+X-User-Id: s2
+
+### [400] Delete a used category without reassignTo
+DELETE {{host}}/categories/cat-reading
+X-User-Id: s1
+
+### [400] Delete with a reassign target that does not exist
+DELETE {{host}}/categories/cat-reading?reassignTo=c-missing
+X-User-Id: s1
+
+### [400] Delete with an inactive reassign target (Commute)
+DELETE {{host}}/categories/cat-reading?reassignTo=cat-commute
+X-User-Id: s1
+
+### [400] Moving Social's goal to Study would give two Study goals in the week of 2 Nov
+DELETE {{host}}/categories/cat-social?reassignTo=cat-study
+X-User-Id: s1
+
+### [403] Delete a default category
+DELETE {{host}}/categories/cat-study
+X-User-Id: s1
+
+### [404] Delete a category that does not exist
+DELETE {{host}}/categories/c-missing
+X-User-Id: s1
+
+### [204] Delete Reading and move its 4 activities and 1 goal to Work
+DELETE {{host}}/categories/cat-reading?reassignTo=cat-work
+X-User-Id: s1
+
+### [404] Reading is gone
+GET {{host}}/categories/cat-reading/usage
+X-User-Id: s1
+
+### [204] Delete an unused category (no reassignTo needed)
+DELETE {{host}}/categories/{{music.response.body.id}}
+X-User-Id: s1
+
+#############################################################################################
+# Default categories (administrator): /api/admin/categories
+#############################################################################################
+
+### [200] Every default category, active or not
+GET {{host}}/admin/categories
+X-User-Id: a1
+
+### [403] A student cannot use the admin routes
+GET {{host}}/admin/categories
+X-User-Id: s1
+
+### [201] Add a default category
+# @name volunteering
+POST {{host}}/admin/categories
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "Volunteering" }
+
+### [400] Empty name
+POST {{host}}/admin/categories
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "" }
+
+### [400] Duplicate default name (inactive ones count too)
+POST {{host}}/admin/categories
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "commute" }
+
+### [200] Rename a default category
+PUT {{host}}/admin/categories/{{volunteering.response.body.id}}
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "Volunteer work" }
+
+### [400] Rename to another default's name
+PUT {{host}}/admin/categories/{{volunteering.response.body.id}}
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "Work" }
+
+### [404] Rename a student's own category (not a default)
+PUT {{host}}/admin/categories/cat-social
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "X" }
+
+### [200] Deactivate Study
+PUT {{host}}/admin/categories/cat-study/active
+X-User-Id: a1
+Content-Type: application/json
+
+{ "active": false }
+
+### [200] The student's list no longer offers Study
+GET {{host}}/categories
+X-User-Id: s1
+
+### [400] active must be true or false (not text)
+PUT {{host}}/admin/categories/cat-study/active
+X-User-Id: a1
+Content-Type: application/json
+
+{ "active": "yes" }
+
+### [404] Switch a category that does not exist
+PUT {{host}}/admin/categories/c-missing/active
+X-User-Id: a1
+Content-Type: application/json
+
+{ "active": true }
+
+### [200] Reactivate Study
+PUT {{host}}/admin/categories/cat-study/active
+X-User-Id: a1
+Content-Type: application/json
+
+{ "active": true }
+
+#############################################################################################
+# Announcements: /api/announcements and /api/admin/announcements
+#############################################################################################
+
+### [200] Student: published announcements for students or all, newest first
+GET {{host}}/announcements
+X-User-Id: s1
+
+### [200] Mentor: published announcements for mentors or all
+GET {{host}}/announcements
+X-User-Id: m1
+
+### [403] The administrator reads the admin list instead
+GET {{host}}/announcements
+X-User-Id: a1
+
+### [200] Admin: every announcement (drafts and unpublished too)
+GET {{host}}/admin/announcements
+X-User-Id: a1
+
+### [403] A student cannot read the admin list
+GET {{host}}/admin/announcements
+X-User-Id: s1
+
+### [201] Create: always a draft dated today
+# @name holiday
+POST {{host}}/admin/announcements
+X-User-Id: a1
+Content-Type: application/json
+
+{ "title": "Holiday", "body": "The campus is closed on Sunday.", "audience": "students" }
+
+### [400] Title missing
+POST {{host}}/admin/announcements
+X-User-Id: a1
+Content-Type: application/json
+
+{ "title": "", "body": "Text", "audience": "all" }
+
+### [400] Message missing
+POST {{host}}/admin/announcements
+X-User-Id: a1
+Content-Type: application/json
+
+{ "title": "Title", "audience": "all" }
+
+### [400] Invalid audience
+POST {{host}}/admin/announcements
+X-User-Id: a1
+Content-Type: application/json
+
+{ "title": "Title", "body": "Text", "audience": "admins" }
+
+### [200] Edit: only the fields sent change
+PUT {{host}}/admin/announcements/{{holiday.response.body.id}}
+X-User-Id: a1
+Content-Type: application/json
+
+{ "title": "Holiday break" }
+
+### [400] Edit with an empty title
+PUT {{host}}/admin/announcements/{{holiday.response.body.id}}
+X-User-Id: a1
+Content-Type: application/json
+
+{ "title": " " }
+
+### [404] Edit an announcement that does not exist
+PUT {{host}}/admin/announcements/n-missing
+X-User-Id: a1
+Content-Type: application/json
+
+{ "title": "X" }
+
+### [200] Publish (status published, date today)
+PUT {{host}}/admin/announcements/{{holiday.response.body.id}}/publish
+X-User-Id: a1
+
+### [200] The student now sees it first
+GET {{host}}/announcements
+X-User-Id: s1
+
+### [200] The mentor does not (audience is students)
+GET {{host}}/announcements
+X-User-Id: m1
+
+### [404] Publish an announcement that does not exist
+PUT {{host}}/admin/announcements/n-missing/publish
+X-User-Id: a1
+
+### [200] Unpublish
+PUT {{host}}/admin/announcements/{{holiday.response.body.id}}/unpublish
+X-User-Id: a1
+
+### [200] Gone for the student again
+GET {{host}}/announcements
+X-User-Id: s1
+
+### [400] Unpublish something that is not published (the draft n7)
+PUT {{host}}/admin/announcements/n7/unpublish
+X-User-Id: a1
+
+### [404] Unpublish an announcement that does not exist
+PUT {{host}}/admin/announcements/n-missing/unpublish
+X-User-Id: a1
+
+#############################################################################################
+# Profile: /api/me
+#############################################################################################
+
+### [200] My profile (never the password)
+GET {{host}}/me
+X-User-Id: s1
+
+### [200] The administrator has a profile too
+GET {{host}}/me
+X-User-Id: a1
+
+### [401] No header
+GET {{host}}/me
+
+### [403] Suspended account
+GET {{host}}/me
+X-User-Id: s5
+
+### [400] Student: name missing
+PUT {{host}}/me
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "", "email": "student@example.com" }
+
+### [400] Student: invalid email
+PUT {{host}}/me
+X-User-Id: s1
+Content-Type: application/json
+
+{ "email": "bad-email" }
+
+### [400] Student: email used by another account
+PUT {{host}}/me
+X-User-Id: s1
+Content-Type: application/json
+
+{ "email": "mentor@example.com" }
+
+### [400] Mentor: name missing (mentor wording)
+PUT {{host}}/me
+X-User-Id: m1
+Content-Type: application/json
+
+{ "name": " " }
+
+### [400] Mentor: email used by another account (mentor wording)
+PUT {{host}}/me
+X-User-Id: m1
+Content-Type: application/json
+
+{ "email": "admin@example.com" }
+
+### [200] Save: name trimmed, email trimmed and lower-cased; role in the body is ignored
+PUT {{host}}/me
+X-User-Id: s1
+Content-Type: application/json
+
+{ "name": "  Hammad Albalawi  ", "email": " Student@Example.com ", "role": "admin" }
