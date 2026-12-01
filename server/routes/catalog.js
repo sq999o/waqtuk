@@ -1,0 +1,175 @@
+// routes/catalog.js - the catalog slice: categories, announcements and profile. Owner: Dev 2.
+// Every handler: sign-in and role (middleware), validate, database, answer.
+const express = require("express");
+const Category = require("../models/Category");
+const Activity = require("../models/Activity");
+const Goal = require("../models/Goal");
+const currentUser = require("../middleware/currentUser");
+const requireRole = require("../middleware/requireRole");
+const { validateCategoryName, validateCategoryDelete } = require("../validators/category");
+const { makeId } = require("../shared/ids");
+const { clean, cleanAll } = require("../shared/clean");
+const { fail, failFromException } = require("../shared/http");
+
+const router = express.Router();
+
+// Same palette as Phase 4: a new category takes the first colour its list does not use yet,
+// so the charts can tell the categories apart.
+const COLORS = ["#8FB3D9", "#E58FB0", "#6CC3D6", "#F29E6D", "#7FC8A9", "#C59FE0", "#E2C35B", "#9AA7F0"];
+
+function nextColor(categories) {
+  const used = categories.map(c => c.color);
+  const free = COLORS.find(color => !used.includes(color));
+
+  return free || COLORS[categories.length % COLORS.length];
+}
+
+// The seed inserts documents in parallel, so MongoDB's natural order changes from one seed to
+// the next. _id starts with its creation time (in seconds), and the seed builds its records in
+// file order, so sorting by _id keeps the seed order and puts later categories after them.
+const SEED_ORDER = { _id: 1 };
+
+// ---------------------------------------------------------------------------------------------
+// Student categories: /api/categories
+// ---------------------------------------------------------------------------------------------
+router.use("/categories", currentUser, requireRole("student"));
+
+// The categories this student can choose: active defaults first, then his own.
+router.get("/categories", async function (req, res) {
+  try {
+    const defaults = await Category.find({ type: "default", active: true }).sort(SEED_ORDER);
+    const own = await Category.find({ type: "custom", ownerId: req.user.id }).sort(SEED_ORDER);
+
+    res.json(cleanAll([...defaults, ...own]));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.post("/categories", async function (req, res) {
+  try {
+    const name = req.body.name;
+    const categories = await Category.find({});
+    const check = validateCategoryName(name, { categories: categories, ownerId: req.user.id });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    const visible = categories.filter(c => c.type === "default" || c.ownerId === req.user.id);
+    const category = await Category.create({
+      id: makeId("c"),
+      name: name.trim(),
+      color: nextColor(visible),
+      type: "custom",
+      active: true,
+      ownerId: req.user.id          // from the signed-in user, never from the body
+    });
+
+    res.status(201).json(clean(category));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Missing -> 404. A default category or another student's -> 403.
+async function findOwnCategory(req, res) {
+  const category = await Category.findOne({ id: req.params.id });
+
+  if (category === null) {
+    fail(res, 404, "Not found.");
+    return null;
+  }
+
+  if (category.type !== "custom" || category.ownerId !== req.user.id) {
+    fail(res, 403, "You are not allowed to do this.");
+    return null;
+  }
+
+  return category;
+}
+
+router.put("/categories/:id", async function (req, res) {
+  try {
+    const category = await findOwnCategory(req, res);
+
+    if (category === null) return;
+
+    const name = req.body.name;
+    const categories = await Category.find({});
+    const check = validateCategoryName(name, { categories: categories, ownerId: req.user.id, exceptId: category.id });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    await Category.updateOne({ id: category.id }, { $set: { name: name.trim() } });
+
+    const saved = await Category.findOne({ id: category.id });
+
+    res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// How many of this student's activities and goals use the category (for the delete dialog).
+// The student may ask about a default category or his own; anything else is not found.
+router.get("/categories/:id/usage", async function (req, res) {
+  try {
+    const category = await Category.findOne({
+      id: req.params.id,
+      $or: [{ type: "default" }, { ownerId: req.user.id }]
+    });
+
+    if (category === null) return fail(res, 404, "Not found.");
+
+    const activities = await Activity.find({ studentId: req.user.id, categoryId: category.id });
+    const goals = await Goal.find({ studentId: req.user.id, categoryId: category.id });
+
+    res.json({ activities: activities.length, goals: goals.length });
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// DELETE /api/categories/:id?reassignTo=cat-work
+// A used category needs reassignTo: its activities and goals move there first, then it is deleted.
+router.delete("/categories/:id", async function (req, res) {
+  try {
+    const category = await findOwnCategory(req, res);
+
+    if (category === null) return;
+
+    const reassignTo = req.query.reassignTo;
+    const activities = await Activity.find({ studentId: req.user.id });
+    const goals = await Goal.find({ studentId: req.user.id });
+    const categories = await Category.find({});
+    const check = validateCategoryDelete({
+      categoryId: category.id,
+      reassignTo: reassignTo,
+      ownerId: req.user.id,
+      categories: categories,
+      activities: activities,
+      goals: goals
+    });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    const used = { studentId: req.user.id, categoryId: category.id };
+
+    if (reassignTo) {
+      await Activity.updateMany(used, { $set: { categoryId: reassignTo } });
+      await Goal.updateMany(used, { $set: { categoryId: reassignTo } });
+    }
+
+    await Category.deleteOne({ id: category.id });
+
+    res.sendStatus(204);
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+module.exports = router;
