@@ -1,6 +1,8 @@
 const express = require("express");
 const Goal = require("../models/Goal");
 const Activity = require("../models/Activity");
+const Category = require("../models/Category");
+const { makeId } = require("../shared/ids");
 const currentUser = require("../middleware/currentUser");
 const requireRole = require("../middleware/requireRole");
 const { clean } = require("../shared/clean");
@@ -8,8 +10,7 @@ const { fail, failFromException } = require("../shared/http");
 const { TODAY, startOfWeek, addDays } = require("../shared/time");
 const { sumByCategory } = require("../shared/stats");
 const { goalProgress, goalSummary } = require("../shared/goals");
-const { messages } = require("../validators/goal");
-
+const { validateGoal, messages } = require("../validators/goal");
 const router = express.Router();
 
 router.get("/goals", currentUser, requireRole("student"), async function (req, res) {
@@ -57,4 +58,34 @@ router.get("/goals", currentUser, requireRole("student"), async function (req, r
   }
 });
 
+
+router.post("/goals", currentUser, requireRole("student"), async function (req, res) {
+  try {
+    const body = req.body;
+    const goals = await Goal.find({ studentId: req.user.id });
+    const categories = await Category.find({
+      $or: [{ type: "default" }, { ownerId: req.user.id }]
+    });
+
+    const check = validateGoal(body, { goals: goals, categories: categories });
+
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    const goal = await Goal.create({
+      id: makeId("g"),
+      studentId: req.user.id,
+      categoryId: body.categoryId,
+      weekStart: body.weekStart,
+      targetMinutes: body.targetMinutes,
+      direction: body.direction
+    });
+
+    res.status(201).json(clean(goal));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
 module.exports = router;
