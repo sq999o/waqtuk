@@ -1,6 +1,9 @@
 const { isBlank } = require("../shared/rules");
 
-const messages = {
+decisionInvalid: "Invalid report decision.",
+decisionReasonRequired: "A decision reason is required.",
+reportAlreadyHandled: "Already handled: another administrator closed this report.",
+contentAlreadyRemoved: "Content unavailable: it was already removed.",
   commentEmpty: "Comment cannot be empty.",
   suggestionEmpty: "Message is required.",
   flagEmpty: "Explanation is required.",
@@ -115,4 +118,30 @@ function validateReport(body, feedback) {
   return { ok: true };
 }
 
-module.exports = { validateGoal, validateFeedback, validateReport, messages };
+function validateDecision(body, report, feedback) {
+  if (body.decision !== "dismissed" && body.decision !== "removed") {
+    return { ok: false, error: messages.decisionInvalid };
+  }
+
+  if (isBlank(body.reason)) {
+    return { ok: false, error: messages.decisionReasonRequired };
+  }
+
+  if (report.status !== "pending") {
+    return { ok: false, error: messages.reportAlreadyHandled };
+  }
+
+  if (body.decision === "removed" && feedback.removed === true) {
+    return { ok: false, error: messages.contentAlreadyRemoved };
+  }
+
+  return { ok: true };
+}
+
+module.exports = {
+  validateGoal,
+  validateFeedback,
+  validateReport,
+  validateDecision,
+  messages
+};
