@@ -1,5 +1,9 @@
 const { isBlank } = require("../shared/rules");
 
+
+const messages = {
+sharedRangeInvalid: "Selected dates must be within the approved range, and View from cannot be after View to.",
+
 decisionInvalid: "Invalid report decision.",
 decisionReasonRequired: "A decision reason is required.",
 reportAlreadyHandled: "Already handled: another administrator closed this report.",
@@ -138,10 +142,45 @@ function validateDecision(body, report, feedback) {
   return { ok: true };
 }
 
+
+function validateSharedRange(query, request) {
+  const from = query.from === undefined ? request.from : query.from;
+  const to = query.to === undefined ? request.to : query.to;
+
+  for (const value of [from, to]) {
+    if (
+      typeof value !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+      return { ok: false, error: messages.sharedRangeInvalid };
+    }
+
+    const date = new Date(value + "T00:00:00Z");
+
+    if (
+      Number.isNaN(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== value
+    ) {
+      return { ok: false, error: messages.sharedRangeInvalid };
+    }
+  }
+
+  if (
+    from > to ||
+    from < request.from ||
+    to > request.to
+  ) {
+    return { ok: false, error: messages.sharedRangeInvalid };
+  }
+
+  return { ok: true };
+}
+
 module.exports = {
   validateGoal,
   validateFeedback,
   validateReport,
   validateDecision,
+  validateSharedRange,
   messages
 };
