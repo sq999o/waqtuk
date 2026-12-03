@@ -457,4 +457,46 @@ router.post("/mentor/goals/:goalId/feedback", currentUser, requireRole("mentor")
     failFromException(res, ex);
   }
 });
+
+
+router.get("/admin/reports", currentUser, requireRole("admin"), async function (req, res) {
+  try {
+    const filter = {};
+
+    if (req.query.status === "pending") {
+      filter.status = "pending";
+    }
+    else if (req.query.status === "closed") {
+      filter.status = { $in: ["dismissed", "removed"] };
+    }
+
+    const reports = await ContentReport.find(filter);
+    const result = [];
+
+    for (const report of reports) {
+      const feedback = await Feedback.findOne({
+        id: report.feedbackId
+      });
+
+      const reporter = await User.findOne({
+        id: report.reporterId
+      });
+
+      result.push({
+        ...clean(report),
+        feedback: feedback === null ? null : clean(feedback),
+        reporter: reporter === null ? null : {
+          id: reporter.id,
+          name: reporter.name,
+          mentorName: reporter.mentorName
+        }
+      });
+    }
+
+    res.json(result);
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
 module.exports = router;
