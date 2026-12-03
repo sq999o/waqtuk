@@ -14,6 +14,7 @@ const {
   validateGoal,
   validateFeedback,
   validateReport,
+  validateDecision,
   validateSharedRange,
   messages
 } = require("../validators/goal");
@@ -499,4 +500,67 @@ router.get("/admin/reports", currentUser, requireRole("admin"), async function (
     failFromException(res, ex);
   }
 });
+
+
+router.put("/admin/reports/:id", currentUser, requireRole("admin"), async function (req, res) {
+  try {
+    const report = await ContentReport.findOne({
+      id: req.params.id
+    });
+
+    if (report === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    const feedback = await Feedback.findOne({
+      id: report.feedbackId
+    });
+
+    if (feedback === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    const check = validateDecision(req.body, report, feedback);
+
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    const decision = req.body.decision;
+    const reason = String(req.body.reason).trim();
+
+    await ContentReport.updateOne(
+      { id: report.id },
+      { $set: { status: decision, decisionReason: reason } }
+    );
+
+    if (decision === "removed") {
+      await Feedback.updateOne(
+        { id: feedback.id },
+        { $set: { removed: true } }
+      );
+
+      await ContentReport.updateMany(
+        { feedbackId: feedback.id, status: "pending" },
+        { $set: { status: decision, decisionReason: reason } }
+      );
+    }
+
+    const updatedReport = await ContentReport.findOne({
+      id: report.id
+    });
+
+    if (updatedReport === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    res.json(clean(updatedReport));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+
+
 module.exports = router;
