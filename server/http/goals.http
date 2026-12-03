@@ -290,3 +290,85 @@ X-User-Id: s5
 DELETE {{host}}/goals/g5
 X-User-Id: s1
 
+### GET - List s1 feedback
+# Expected: 200 - Array containing f1, f2, f4, f3, newest first; each includes cleaned goal g1.
+GET {{host}}/feedback
+X-User-Id: s1
+
+### GET feedback - No header
+# Expected: 401 {"error":"Sign in required."}
+GET {{host}}/feedback
+
+### GET feedback - Mentor not allowed
+# Expected: 403 {"error":"You are not allowed to do this."}
+GET {{host}}/feedback
+X-User-Id: m1
+
+### GET feedback - Suspended student
+# Expected: 403 {"error":"This account is suspended."}
+GET {{host}}/feedback
+X-User-Id: s5
+
+### POST report - Successfully report f2 on s1's goal g1
+# Expected: 201 - Report with feedbackId f2, reporterId s1, reason "Spam", details "", status "pending", date "2026-11-07".
+# Feedback f2 becomes reported: true.
+POST {{host}}/feedback/f2/report
+X-User-Id: s1
+Content-Type: application/json
+
+{"reason":"  Spam  "}
+
+### POST report - Report f2 again immediately
+# Expected: 400 {"error":"You already have an unresolved report for this content."}
+POST {{host}}/feedback/f2/report
+X-User-Id: s1
+Content-Type: application/json
+
+{"reason":"Spam","details":"Second report of the same feedback."}
+
+### POST report - Empty reason on unreported f3
+# Expected: 400 {"error":"A reason is required before submitting."}
+POST {{host}}/feedback/f3/report
+X-User-Id: s1
+Content-Type: application/json
+
+{"reason":"   ","details":"Reason is blank after trimming."}
+
+### POST report - Missing feedback
+# Expected: 404 {"error":"Not found."}
+POST {{host}}/feedback/f-missing/report
+X-User-Id: s1
+Content-Type: application/json
+
+{"reason":"Spam"}
+
+### POST report - f5 belongs to s2 through goal g7
+# Expected: 404 {"error":"Not found."}
+POST {{host}}/feedback/f5/report
+X-User-Id: s1
+Content-Type: application/json
+
+{"reason":"Spam"}
+
+### POST report - No header
+# Expected: 401 {"error":"Sign in required."}
+POST {{host}}/feedback/f3/report
+Content-Type: application/json
+
+{"reason":"Spam"}
+
+### POST report - Mentor not allowed
+# Expected: 403 {"error":"You are not allowed to do this."}
+POST {{host}}/feedback/f3/report
+X-User-Id: m1
+Content-Type: application/json
+
+{"reason":"Spam"}
+
+### POST report - Suspended student
+# Expected: 403 {"error":"This account is suspended."}
+POST {{host}}/feedback/f3/report
+X-User-Id: s5
+Content-Type: application/json
+
+{"reason":"Spam"}
