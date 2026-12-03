@@ -2,7 +2,7 @@
 
 Base URL: http://localhost:8080/api
 
-All four endpoints require an active student account. Send the student's ID in the `X-User-Id` header. The examples use `s1`.
+All documented endpoints require an active student account. Send the student's ID in the `X-User-Id` header. The examples use `s1`.
 
 For POST and PUT, send JSON with `Content-Type: application/json`. Successful JSON responses omit MongoDB's `_id` and `__v`.
 
@@ -277,6 +277,125 @@ Repeating the request after successful deletion returns 404.
 | 403 | Suspended account | `{"error":"This account is suspended."}` |
 | 403 | Caller is not a student | `{"error":"You are not allowed to do this."}` |
 | 404 | Goal does not exist or belongs to another student | `{"error":"Not found."}` |
+
+
+## GET /api/feedback
+
+**Who can call:** Active students. Returns feedback only on goals owned by the caller.
+
+**Body/query:** None required.
+
+Removed feedback is hidden. Results are sorted by date, newest first. Each item contains the cleaned feedback record and its cleaned goal. There is no progress field on the nested goal.
+
+**Example request:**
+
+```http
+GET http://localhost:8080/api/feedback
+X-User-Id: s1
+```
+
+**Example success: 200 OK**
+
+The example below shows one item from the response array. On a fresh seed, s1 receives f1, f2, f4, and f3 in that order. This is an illustrative excerpt, not the complete seeded response.
+
+```json
+[
+  {
+    "id": "f2",
+    "goalId": "g1",
+    "mentorId": "m1",
+    "type": "suggestion",
+    "text": "Consider an earlier study start.",
+    "detail": "Consider moving some study hours earlier in the week to reduce late-day load.",
+    "date": "2026-11-05",
+    "reported": false,
+    "removed": false,
+    "goal": {
+      "id": "g1",
+      "studentId": "s1",
+      "categoryId": "cat-study",
+      "weekStart": "2026-11-02",
+      "targetMinutes": 600,
+      "direction": "atLeast"
+    }
+  }
+]
+```
+
+If there is no matching feedback, the response is 200 with an empty array:
+
+```json
+[]
+```
+
+**Errors:**
+
+| Status | When | Exact response body |
+| --- | --- | --- |
+| 401 | Missing or unknown X-User-Id | `{"error":"Sign in required."}` |
+| 403 | Suspended account | `{"error":"This account is suspended."}` |
+| 403 | Caller is not a student | `{"error":"You are not allowed to do this."}` |
+
+## POST /api/feedback/:id/report
+
+**Who can call:** Active students. The feedback must belong to one of the caller's goals.
+
+**Path:** `id` is the application's feedback ID, such as `f2`, not a goal ID or MongoDB's `_id`.
+
+**Body:**
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| reason | Yes | Must not be blank after trimming. Saved without leading or trailing whitespace. |
+| details | No | Additional information. If omitted or null, saved as an empty string. |
+
+The route checks that the feedback exists and is not removed, then checks goal ownership. It then validates the reason and rejects feedback whose `reported` field is already true.
+
+The server generates the report ID and takes reporterId from the signed-in user. It creates a pending report dated TODAY, then sets the feedback's reported field to true. Reporting does not remove or hide the feedback.
+
+**Example request:**
+
+```http
+POST http://localhost:8080/api/feedback/f2/report
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "reason": "  Spam  "
+}
+```
+
+**Example success: 201 Created**
+
+This example assumes f2 has not already been reported. `cr-example` is an illustrative generated ID. The empty decisionReason is the model's default.
+
+```json
+{
+  "id": "cr-example",
+  "feedbackId": "f2",
+  "reporterId": "s1",
+  "reason": "Spam",
+  "details": "",
+  "status": "pending",
+  "decisionReason": "",
+  "date": "2026-11-07"
+}
+```
+
+**Errors:**
+
+| Status | When | Exact response body |
+| --- | --- | --- |
+| 400 | Reason is missing or blank after trimming | `{"error":"A reason is required before submitting."}` |
+| 400 | Feedback already has reported set to true | `{"error":"You already have an unresolved report for this content."}` |
+| 401 | Missing or unknown X-User-Id | `{"error":"Sign in required."}` |
+| 403 | Suspended account | `{"error":"This account is suspended."}` |
+| 403 | Caller is not a student | `{"error":"You are not allowed to do this."}` |
+| 404 | Feedback does not exist, is removed, its goal is missing, or its goal belongs to another student | `{"error":"Not found."}` |
+
+Sending the same valid report request twice returns 201 the first time and 400 with the already-reported message the second time.
+
+The current check uses `feedback.reported`; it does not search for a pending report. Dismissing a report does not reset that flag, so the same feedback remains blocked from being reported again. The error wording is preserved exactly from Phase 4.
 
 ## Error handling
 
