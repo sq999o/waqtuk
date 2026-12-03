@@ -134,5 +134,23 @@ router.put("/goals/:id", currentUser, requireRole("student"), async function (re
   }
 });
 
+router.delete("/goals/:id", currentUser, requireRole("student"), async function (req, res) {
+  try {
+    const result = await Goal.deleteOne({
+      id: req.params.id,
+      studentId: req.user.id
+    });
+
+    if (result.deletedCount === 0) {
+      return fail(res, 404, "Not found.");
+    }
+
+    res.sendStatus(204);
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
 
 module.exports = router;
