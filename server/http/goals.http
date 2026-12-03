@@ -372,3 +372,99 @@ X-User-Id: s5
 Content-Type: application/json
 
 {"reason":"Spam"}
+
+
+
+
+
+### GET admin reports - List all
+# Expected: 200 - Reports with cleaned feedback and reporter containing only id, name, mentorName.
+GET {{host}}/admin/reports
+X-User-Id: a1
+
+### GET admin reports - Pending only
+# Expected: 200 - Only reports with status "pending".
+GET {{host}}/admin/reports?status=pending
+X-User-Id: a1
+
+### GET admin reports - Student not allowed
+# Expected: 403 {"error":"You are not allowed to do this."}
+GET {{host}}/admin/reports
+X-User-Id: s1
+
+### GET admin reports - No header
+# Expected: 401 {"error":"Sign in required."}
+GET {{host}}/admin/reports
+
+### PUT admin report - No reason
+# Expected: 400 {"error":"A decision reason is required."}
+PUT {{host}}/admin/reports/c1
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"dismissed"}
+
+### PUT admin report - Student not allowed
+# Expected: 403 {"error":"You are not allowed to do this."}
+PUT {{host}}/admin/reports/c1
+X-User-Id: s1
+Content-Type: application/json
+
+{"decision":"dismissed","reason":"Reviewed."}
+
+### PUT admin report - No header
+# Expected: 401 {"error":"Sign in required."}
+PUT {{host}}/admin/reports/c1
+Content-Type: application/json
+
+{"decision":"dismissed","reason":"Reviewed."}
+
+### PUT admin report - Missing report
+# Expected: 404 {"error":"Not found."}
+PUT {{host}}/admin/reports/c-missing
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"dismissed","reason":"Reviewed."}
+
+### PUT admin report - Dismiss c1
+# Expected: 200 - c1 has status "dismissed" and decisionReason "No violation found.".
+# Feedback f1 remains visible.
+PUT {{host}}/admin/reports/c1
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"dismissed","reason":"  No violation found.  "}
+
+### PUT admin report - c1 already handled
+# Expected: 400 {"error":"Already handled: another administrator closed this report."}
+PUT {{host}}/admin/reports/c1
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"removed","reason":"Attempt to change a closed report."}
+
+### PUT admin report - Remove content reported by c2
+# Expected: 200 - c2 has status "removed" and decisionReason "Content violates the rules.".
+# Feedback f5 becomes removed; other pending reports for f5 close with the same decision and reason.
+PUT {{host}}/admin/reports/c2
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"removed","reason":"  Content violates the rules.  "}
+
+### GET admin reports - Closed only
+# Expected: 200 - Dismissed/removed reports, including c1 and c2; pending reports excluded.
+GET {{host}}/admin/reports?status=closed
+X-User-Id: a1
+
+### PUT admin report - Content already removed
+# SETUP: In MongoDB Compass, open the development database's feedback collection.
+# Find {"id":"f6"} and set removed to Boolean true.
+# Keep report c3's status as "pending". Do not edit seed JSON files.
+# Expected: 400 {"error":"Content unavailable: it was already removed."}
+PUT {{host}}/admin/reports/c3
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"removed","reason":"Attempt to remove content that is already removed."}
