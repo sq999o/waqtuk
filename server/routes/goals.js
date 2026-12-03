@@ -12,6 +12,7 @@ const { sumByCategory } = require("../shared/stats");
 const { goalProgress, goalSummary } = require("../shared/goals");
 const {
   validateGoal,
+  validateFeedback,
   validateReport,
   validateSharedRange,
   messages
@@ -410,5 +411,50 @@ router.get("/mentor/goals/:goalId", currentUser, requireRole("mentor"), async fu
 });
 
 
+router.post("/mentor/goals/:goalId/feedback", currentUser, requireRole("mentor"), async function (req, res) {
+  try {
+    const check = validateFeedback(req.body);
 
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    const goal = await Goal.findOne({
+      id: req.params.goalId
+    });
+
+    if (goal === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    const request = await findRequestForGoal(
+      req.user.id,
+      goal.id
+    );
+
+    if (request === null || request.studentId !== goal.studentId) {
+      return fail(
+        res,
+        403,
+        "Permission withdrawn: you no longer have access to this goal."
+      );
+    }
+
+    const feedback = await Feedback.create({
+      id: makeId("f"),
+      goalId: goal.id,
+      mentorId: req.user.id,
+      type: req.body.type,
+      text: String(req.body.text).trim(),
+      date: TODAY,
+      reported: false,
+      removed: false
+    });
+
+    res.status(201).json(clean(feedback));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
 module.exports = router;
