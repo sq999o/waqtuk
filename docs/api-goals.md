@@ -2,7 +2,7 @@
 
 Base URL: http://localhost:8080/api
 
-All documented endpoints require an active student account. Send the student's ID in the `X-User-Id` header. The examples use `s1`.
+All documented endpoints require an active account. Student endpoints require the student role; mentor endpoints require the mentor role. Send the caller's ID in the `X-User-Id` header. Examples use `s1` for students and `m1` for mentors.
 
 For POST and PUT, send JSON with `Content-Type: application/json`. Successful JSON responses omit MongoDB's `_id` and `__v`.
 
@@ -396,6 +396,260 @@ This example assumes f2 has not already been reported. `cr-example` is an illust
 Sending the same valid report request twice returns 201 the first time and 400 with the already-reported message the second time.
 
 The current check uses `feedback.reported`; it does not search for a pending report. Dismissing a report does not reset that flag, so the same feedback remains blocked from being reported again. The error wording is preserved exactly from Phase 4.
+
+
+## GET /api/mentor/shared/:requestId
+
+**Who can call:** Active mentors. The request must belong to the caller and have status accepted.
+
+**Path:** `requestId` is the sharing request ID, such as `r1`.
+
+**Query:**
+
+| Name | Required | Rule |
+| --- | --- | --- |
+| from | No | A real date in YYYY-MM-DD format. Defaults to the request's approved from date. |
+| to | No | A real date in YYYY-MM-DD format. Defaults to the request's approved to date. |
+
+There is no request body. The selected range must be inside the approved range, and from cannot be after to. An explicitly empty query value is invalid.
+
+The response includes the cleaned request, the student's id and mentorName, shared activities, and shared goals with progress. Activities are newest first, restricted to the approved and selected dates using their starting day. Private activity notes are omitted. Goals must belong to the student and appear in request.goalIds.
+
+Goal progress uses the returned activities within each goal's week. Narrowing from/to can therefore change the displayed goal progress. The request object retains the original approved dates.
+
+**Example request:**
+
+```http
+GET http://localhost:8080/api/mentor/shared/r1?from=2026-11-07&to=2026-11-07
+X-User-Id: m1
+```
+
+**Example success: 200 OK**
+
+This illustrative response uses r1 and the seeded activities on November 7.
+
+```json
+{
+  "request": {
+    "id": "r1",
+    "studentId": "s1",
+    "mentorId": "m1",
+    "from": "2026-11-02",
+    "to": "2026-11-08",
+    "scope": [
+      "summary",
+      "reports"
+    ],
+    "goalIds": [
+      "g1"
+    ],
+    "status": "accepted",
+    "decidedOn": ""
+  },
+  "student": {
+    "id": "s1",
+    "mentorName": "Student A"
+  },
+  "activities": [
+    {
+      "id": "a2",
+      "studentId": "s1",
+      "categoryId": "cat-work",
+      "start": "2026-11-07T11:00",
+      "end": "2026-11-07T12:00"
+    },
+    {
+      "id": "a1",
+      "studentId": "s1",
+      "categoryId": "cat-study",
+      "start": "2026-11-07T09:00",
+      "end": "2026-11-07T10:30"
+    }
+  ],
+  "goals": [
+    {
+      "id": "g1",
+      "studentId": "s1",
+      "categoryId": "cat-study",
+      "weekStart": "2026-11-02",
+      "targetMinutes": 600,
+      "direction": "atLeast",
+      "progress": {
+        "logged": 90,
+        "target": 600,
+        "percent": 15,
+        "status": "inProgress",
+        "diffMinutes": 510
+      }
+    }
+  ]
+}
+```
+
+An accepted request with no shared goal IDs returns an empty goals array. A range with no activity returns an empty activities array.
+
+**Errors:**
+
+| Status | When | Exact response body |
+| --- | --- | --- |
+| 400 | Invalid dates, reversed range, or dates outside the approved range | `{"error":"Selected dates must be within the approved range, and View from cannot be after View to."}` |
+| 401 | Missing or unknown X-User-Id | `{"error":"Sign in required."}` |
+| 403 | Suspended account | `{"error":"This account is suspended."}` |
+| 403 | Caller is not a mentor | `{"error":"You are not allowed to do this."}` |
+| 403 | Request is not accepted or belongs to another mentor | `{"error":"Access unavailable: sharing was ended or revoked by the student."}` |
+| 404 | Sharing request or student does not exist | `{"error":"Not found."}` |
+
+The server first checks whether the request exists. An existing request that is not accepted or is not the caller's returns 403.
+
+## GET /api/mentor/goals/:goalId
+
+**Who can call:** Active mentors with an accepted sharing request that includes this goal.
+
+**Path:** `goalId` is the goal's application ID, such as `g1`.
+
+**Body/query:** None required.
+
+The server checks that the goal exists, finds an accepted request for the caller containing the goal ID, and checks that the goal belongs to the request's student.
+
+The response includes the cleaned goal and request, progress, the student's mentorName only, and cleaned feedback. Progress uses the student's activities within both the approved sharing dates and the goal's week.
+
+Removed feedback is hidden. Feedback is sorted newest first. The current route returns visible feedback on the goal from all mentors, rather than filtering it by the caller's mentor ID.
+
+**Example request:**
+
+```http
+GET http://localhost:8080/api/mentor/goals/g1
+X-User-Id: m1
+```
+
+**Example success: 200 OK**
+
+This illustrative excerpt shows only the first feedback item to keep the example short. On a fresh seed, the feedback array contains f1, f2, f4, and f3, in that order.
+
+```json
+{
+  "goal": {
+    "id": "g1",
+    "studentId": "s1",
+    "categoryId": "cat-study",
+    "weekStart": "2026-11-02",
+    "targetMinutes": 600,
+    "direction": "atLeast"
+  },
+  "progress": {
+    "logged": 360,
+    "target": 600,
+    "percent": 60,
+    "status": "inProgress",
+    "diffMinutes": 240
+  },
+  "student": {
+    "mentorName": "Student A"
+  },
+  "request": {
+    "id": "r1",
+    "studentId": "s1",
+    "mentorId": "m1",
+    "from": "2026-11-02",
+    "to": "2026-11-08",
+    "scope": [
+      "summary",
+      "reports"
+    ],
+    "goalIds": [
+      "g1"
+    ],
+    "status": "accepted",
+    "decidedOn": ""
+  },
+  "feedback": [
+    {
+      "id": "f1",
+      "goalId": "g1",
+      "mentorId": "m1",
+      "type": "comment",
+      "text": "Steady progress this week.",
+      "detail": "",
+      "date": "2026-11-06",
+      "reported": true,
+      "removed": false
+    }
+  ]
+}
+```
+
+If there is no visible feedback on an accessible goal, feedback is an empty array.
+
+**Errors:**
+
+| Status | When | Exact response body |
+| --- | --- | --- |
+| 401 | Missing or unknown X-User-Id | `{"error":"Sign in required."}` |
+| 403 | Suspended account | `{"error":"This account is suspended."}` |
+| 403 | Caller is not a mentor | `{"error":"You are not allowed to do this."}` |
+| 403 | No accepted request shares this goal with the caller, or the request's student does not own the goal | `{"error":"Permission withdrawn: you no longer have access to this goal."}` |
+| 404 | Goal or student does not exist | `{"error":"Not found."}` |
+
+Revoked, ended, pending, or declined requests do not grant access.
+
+## POST /api/mentor/goals/:goalId/feedback
+
+**Who can call:** Active mentors with an accepted sharing request that includes this goal.
+
+**Path:** `goalId` is the goal's application ID.
+
+**Body:**
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| type | Yes | comment, suggestion, or flag. |
+| text | Yes | Must not be blank after trimming. Saved without leading or trailing whitespace. |
+
+After authentication and role checks, the server validates the body before looking up the goal and checking access.
+
+The server generates the feedback ID, takes mentorId from the signed-in user, and uses TODAY for the date. New feedback has reported false and removed false. Creating feedback does not change the student's goal or activities.
+
+**Example request:**
+
+```http
+POST http://localhost:8080/api/mentor/goals/g1/feedback
+X-User-Id: m1
+Content-Type: application/json
+
+{"type":"comment","text":"  Keep up the steady progress.  "}
+```
+
+**Example success: 201 Created**
+
+`f-example` is an illustrative generated ID. The empty detail field is the model's default.
+
+```json
+{
+  "id": "f-example",
+  "goalId": "g1",
+  "mentorId": "m1",
+  "type": "comment",
+  "text": "Keep up the steady progress.",
+  "detail": "",
+  "date": "2026-11-07",
+  "reported": false,
+  "removed": false
+}
+```
+
+**Errors:**
+
+| Status | When | Exact response body |
+| --- | --- | --- |
+| 400 | Missing or invalid feedback type | `{"error":"Feedback type must be comment, suggestion or flag."}` |
+| 400 | Blank or missing text for a comment | `{"error":"Comment cannot be empty."}` |
+| 400 | Blank or missing text for a suggestion | `{"error":"Message is required."}` |
+| 400 | Blank or missing text for a flag | `{"error":"Explanation is required."}` |
+| 401 | Missing or unknown X-User-Id | `{"error":"Sign in required."}` |
+| 403 | Suspended account | `{"error":"This account is suspended."}` |
+| 403 | Caller is not a mentor | `{"error":"You are not allowed to do this."}` |
+| 403 | No accepted request shares this goal with the caller, or the request's student does not own the goal | `{"error":"Permission withdrawn: you no longer have access to this goal."}` |
+| 404 | Goal does not exist | `{"error":"Not found."}` |
 
 ## Error handling
 
