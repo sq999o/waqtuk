@@ -1,0 +1,292 @@
+@host = http://localhost:8080/api
+
+# Start with a freshly seeded development database. Run requests top to bottom once.
+# Seed ids: g1-g5 belong to s1; g6 belongs to s6.
+# This run creates a work goal, updates g1, and deletes g5.
+# Expected comments are manual checks, not automated assertions.
+
+### GET - List s1 goals for seeded week
+# Expected: 200 - Four goals g1-g4; summary {"onTrack":3,"total":4}.
+GET {{host}}/goals?weekStart=2026-11-02
+X-User-Id: s1
+
+### GET - Invalid date
+# Expected: 400 {"error":"Week start must be a valid date in YYYY-MM-DD format."}
+GET {{host}}/goals?weekStart=2026-02-30
+X-User-Id: s1
+
+### GET - No header
+# Expected: 401 {"error":"Sign in required."}
+GET {{host}}/goals?weekStart=2026-11-02
+
+### GET - Mentor cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+GET {{host}}/goals?weekStart=2026-11-02
+X-User-Id: m1
+
+### GET - Admin cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+GET {{host}}/goals?weekStart=2026-11-02
+X-User-Id: a1
+
+### GET - Suspended student
+# Expected: 403 {"error":"This account is suspended."}
+GET {{host}}/goals?weekStart=2026-11-02
+X-User-Id: s5
+
+### POST - Create a work goal
+# Expected: 201 - Created goal: studentId s1, categoryId cat-work, targetMinutes 600; generated id.
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":600,"direction":"atLeast"}
+
+### POST - Duplicate study goal
+# Expected: 400 {"error":"A goal for this category and week already exists."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-study","weekStart":"2026-11-02","targetMinutes":600,"direction":"atLeast"}
+
+### POST - Target zero
+# Expected: 400 {"error":"Target must be greater than 0 and no more than 168 hours."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":0,"direction":"atLeast"}
+
+### POST - Target 169 hours
+# Expected: 400 {"error":"Target must be greater than 0 and no more than 168 hours."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":10140,"direction":"atLeast"}
+
+### POST - Fractional minutes
+# Expected: 400 {"error":"Target must be greater than 0 and no more than 168 hours."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":60.5,"direction":"atLeast"}
+
+### POST - Missing direction
+# Expected: 400 {"error":"Category, week start and target are required."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":600}
+
+### POST - Unknown category
+# Expected: 400 {"error":"Please choose a valid category."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-missing","weekStart":"2026-11-02","targetMinutes":600,"direction":"atLeast"}
+
+### POST - Invalid date
+# Expected: 400 {"error":"Week start must be a valid date in YYYY-MM-DD format."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-02-30","targetMinutes":600,"direction":"atLeast"}
+
+### POST - Invalid direction
+# Expected: 400 {"error":"Goal direction must be atLeast or atMost."}
+POST {{host}}/goals
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":600,"direction":"invalid"}
+
+### POST - No header
+# Expected: 401 {"error":"Sign in required."}
+POST {{host}}/goals
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":600,"direction":"atLeast"}
+
+### POST - Mentor cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+POST {{host}}/goals
+X-User-Id: m1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":600,"direction":"atLeast"}
+
+### POST - Admin cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+POST {{host}}/goals
+X-User-Id: a1
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":600,"direction":"atLeast"}
+
+### POST - Suspended student
+# Expected: 403 {"error":"This account is suspended."}
+POST {{host}}/goals
+X-User-Id: s5
+Content-Type: application/json
+
+{"categoryId":"cat-work","weekStart":"2026-11-02","targetMinutes":600,"direction":"atLeast"}
+
+### PUT - Update only g1 target
+# Expected: 200 - Updated g1: targetMinutes 660; other fields unchanged.
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"targetMinutes":660}
+
+### PUT - Duplicate category and week
+# Expected: 400 {"error":"A goal for this category and week already exists."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-exercise"}
+
+### PUT - Target zero
+# Expected: 400 {"error":"Target must be greater than 0 and no more than 168 hours."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"targetMinutes":0}
+
+### PUT - Target 169 hours
+# Expected: 400 {"error":"Target must be greater than 0 and no more than 168 hours."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"targetMinutes":10140}
+
+### PUT - Fractional minutes
+# Expected: 400 {"error":"Target must be greater than 0 and no more than 168 hours."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"targetMinutes":60.5}
+
+### PUT - Blank required field
+# Expected: 400 {"error":"Category, week start and target are required."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":""}
+
+### PUT - Unknown category
+# Expected: 400 {"error":"Please choose a valid category."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"categoryId":"cat-missing"}
+
+### PUT - Invalid date
+# Expected: 400 {"error":"Week start must be a valid date in YYYY-MM-DD format."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"weekStart":"2026-02-30"}
+
+### PUT - Invalid direction
+# Expected: 400 {"error":"Goal direction must be atLeast or atMost."}
+PUT {{host}}/goals/g1
+X-User-Id: s1
+Content-Type: application/json
+
+{"direction":"invalid"}
+
+### PUT - Missing goal
+# Expected: 404 {"error":"Not found."}
+PUT {{host}}/goals/g-missing
+X-User-Id: s1
+Content-Type: application/json
+
+{"targetMinutes":660}
+
+### PUT - Another student's goal: g6 belongs to s6
+# Expected: 404 {"error":"Not found."}
+PUT {{host}}/goals/g6
+X-User-Id: s1
+Content-Type: application/json
+
+{"targetMinutes":660}
+
+### PUT - No header
+# Expected: 401 {"error":"Sign in required."}
+PUT {{host}}/goals/g1
+Content-Type: application/json
+
+{"targetMinutes":660}
+
+### PUT - Mentor cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+PUT {{host}}/goals/g1
+X-User-Id: m1
+Content-Type: application/json
+
+{"targetMinutes":660}
+
+### PUT - Admin cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+PUT {{host}}/goals/g1
+X-User-Id: a1
+Content-Type: application/json
+
+{"targetMinutes":660}
+
+### PUT - Suspended student
+# Expected: 403 {"error":"This account is suspended."}
+PUT {{host}}/goals/g1
+X-User-Id: s5
+Content-Type: application/json
+
+{"targetMinutes":660}
+
+### DELETE - Missing goal
+# Expected: 404 {"error":"Not found."}
+DELETE {{host}}/goals/g-missing
+X-User-Id: s1
+
+### DELETE - Another student's goal: g6 belongs to s6
+# Expected: 404 {"error":"Not found."}
+DELETE {{host}}/goals/g6
+X-User-Id: s1
+
+### DELETE - No header
+# Expected: 401 {"error":"Sign in required."}
+DELETE {{host}}/goals/g5
+
+### DELETE - Mentor cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+DELETE {{host}}/goals/g5
+X-User-Id: m1
+
+### DELETE - Admin cannot use student endpoint
+# Expected: 403 {"error":"You are not allowed to do this."}
+DELETE {{host}}/goals/g5
+X-User-Id: a1
+
+### DELETE - Suspended student
+# Expected: 403 {"error":"This account is suspended."}
+DELETE {{host}}/goals/g5
+X-User-Id: s5
+
+### DELETE - Delete s1's older Reading goal last
+# Expected: 204 - No response body.
+DELETE {{host}}/goals/g5
+X-User-Id: s1
+
