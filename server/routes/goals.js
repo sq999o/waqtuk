@@ -5,7 +5,7 @@ const Category = require("../models/Category");
 const { makeId } = require("../shared/ids");
 const currentUser = require("../middleware/currentUser");
 const requireRole = require("../middleware/requireRole");
-const { clean } = require("../shared/clean");
+const { clean, cleanAll } = require("../shared/clean");
 const { fail, failFromException } = require("../shared/http");
 const { TODAY, startOfWeek, addDays, dayOf } = require("../shared/time");
 const { sumByCategory } = require("../shared/stats");
@@ -23,6 +23,7 @@ const SharingRequest = require("../models/SharingRequest");
 const User = require("../models/User");
 const {
   getAcceptedRequest,
+  findRequestForGoal,
   limitActivities,
   limitGoals
 } = require("../shared/access");
@@ -339,5 +340,75 @@ router.get("/mentor/shared/:requestId", currentUser, requireRole("mentor"), asyn
     failFromException(res, ex);
   }
 });
+
+
+
+router.get("/mentor/goals/:goalId", currentUser, requireRole("mentor"), async function (req, res) {
+  try {
+    const goal = await Goal.findOne({
+      id: req.params.goalId
+    });
+
+    if (goal === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    const request = await findRequestForGoal(
+      req.user.id,
+      goal.id
+    );
+
+    if (request === null || request.studentId !== goal.studentId) {
+      return fail(
+        res,
+        403,
+        "Permission withdrawn: you no longer have access to this goal."
+      );
+    }
+
+    const activities = await Activity.find({
+      studentId: request.studentId
+    });
+
+    const sharedActivities = limitActivities(request, activities);
+
+    const totals = sumByCategory(
+      sharedActivities,
+      goal.weekStart,
+      addDays(goal.weekStart, 6)
+    );
+
+    const logged = totals[goal.categoryId] || 0;
+    const progress = goalProgress(goal, logged);
+
+    const feedback = await Feedback.find({
+      goalId: goal.id,
+      removed: false
+    }).sort({ date: -1 });
+
+    const student = await User.findOne({
+      id: request.studentId
+    });
+
+    if (student === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    res.json({
+      goal: clean(goal),
+      progress: progress,
+      student: {
+        mentorName: student.mentorName
+      },
+      request: clean(request),
+      feedback: cleanAll(feedback)
+    });
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+
 
 module.exports = router;
