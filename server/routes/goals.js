@@ -12,7 +12,7 @@ const { sumByCategory } = require("../shared/stats");
 const { goalProgress, goalSummary } = require("../shared/goals");
 const { validateGoal, messages } = require("../validators/goal");
 const router = express.Router();
-
+const Feedback = require("../models/Feedback");
 router.get("/goals", currentUser, requireRole("student"), async function (req, res) {
   try {
     const weekStart = req.query.weekStart === undefined
@@ -152,5 +152,31 @@ router.delete("/goals/:id", currentUser, requireRole("student"), async function 
   }
 });
 
+
+router.get("/feedback", currentUser, requireRole("student"), async function (req, res) {
+  try {
+    const goals = await Goal.find({ studentId: req.user.id });
+    const ids = goals.map(goal => goal.id);
+
+    const feedback = await Feedback.find({
+      goalId: { $in: ids },
+      removed: false
+    }).sort({ date: -1 });
+
+    const result = feedback.map(item => {
+      const goal = goals.find(goal => goal.id === item.goalId);
+
+      return {
+        ...clean(item),
+        goal: clean(goal)
+      };
+    });
+
+    res.json(result);
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
 
 module.exports = router;
