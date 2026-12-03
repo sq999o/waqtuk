@@ -88,4 +88,51 @@ router.post("/goals", currentUser, requireRole("student"), async function (req, 
     failFromException(res, ex);
   }
 });
+
+
+
+router.put("/goals/:id", currentUser, requireRole("student"), async function (req, res) {
+  try {
+    const filter = { id: req.params.id, studentId: req.user.id };
+    const goal = await Goal.findOne(filter);
+
+    if (goal === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    const body = req.body;
+    const merged = {
+      categoryId: body.categoryId === undefined ? goal.categoryId : body.categoryId,
+      weekStart: body.weekStart === undefined ? goal.weekStart : body.weekStart,
+      targetMinutes: body.targetMinutes === undefined ? goal.targetMinutes : body.targetMinutes,
+      direction: body.direction === undefined ? goal.direction : body.direction
+    };
+
+    const goals = await Goal.find({ studentId: req.user.id });
+    const others = goals.filter(other => other.id !== goal.id);
+    const categories = await Category.find({
+      $or: [{ type: "default" }, { ownerId: req.user.id }]
+    });
+
+    const check = validateGoal(merged, { goals: others, categories: categories });
+
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    await Goal.updateOne(filter, { $set: merged });
+    const saved = await Goal.findOne(filter);
+
+    if (saved === null) {
+      return fail(res, 404, "Not found.");
+    }
+
+    res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+
 module.exports = router;
