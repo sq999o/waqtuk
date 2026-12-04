@@ -1,0 +1,160 @@
+# server/http/activity.http
+# REST Client tests for the activity routes. Owner: Dev 1.
+# Before you start: npm run seed, then npm start (in the server folder).
+# Click "Send Request" above a line that starts with ###.
+# Run the requests from top to bottom on a freshly seeded database.
+
+@base = http://localhost:8080/api
+
+### List my activities
+# EXPECTED: 200, an array of 47 activities, newest first
+GET {{base}}/activities
+X-User-Id: s1
+
+### List activities by date
+# EXPECTED: 200, only the activities that start from 2 Nov to 8 Nov
+GET {{base}}/activities?from=2026-11-02&to=2026-11-08
+X-User-Id: s1
+
+### Invalid date (from)
+# EXPECTED: 400 { "error": "Enter valid start and end dates." }
+GET {{base}}/activities?from=abc
+X-User-Id: s1
+
+### Invalid date (to)
+# EXPECTED: 400 { "error": "Enter valid start and end dates." }
+GET {{base}}/activities?to=abc
+X-User-Id: s1
+
+### Read one activity
+# EXPECTED: 200, the activity a1
+GET {{base}}/activities/a1
+X-User-Id: s1
+
+### Activity not found
+# EXPECTED: 404 { "error": "Not found." }
+GET {{base}}/activities/zzz
+X-User-Id: s1
+
+### Another student's activity
+# EXPECTED: 404 { "error": "Not found." }
+GET {{base}}/activities/a1
+X-User-Id: s2
+
+### Create activity
+# EXPECTED: 201, the new activity, its id starts with "a-"
+# @name created
+POST {{base}}/activities
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "categoryId": "cat-study",
+  "start": "2026-11-06T18:00",
+  "end": "2026-11-06T19:00",
+  "notes": "Practice"
+}
+
+### Overlapping activity
+# EXPECTED: 400, the overlap text with the date and time of the other activity
+POST {{base}}/activities
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "categoryId": "cat-study",
+  "start": "2026-11-06T18:00",
+  "end": "2026-11-06T19:00",
+  "notes": "Practice"
+}
+
+### Future activity
+# EXPECTED: 400 { "error": "Activities cannot be in the future." }
+POST {{base}}/activities
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "categoryId": "cat-study",
+  "start": "2026-11-08T09:00",
+  "end": "2026-11-08T10:00",
+  "notes": "Future activity"
+}
+
+### Missing fields
+# EXPECTED: 400 { "error": "Category, start and end date and time are required." }
+POST {{base}}/activities
+X-User-Id: s1
+Content-Type: application/json
+
+{}
+
+### Update created activity
+# EXPECTED: 200, the same activity with notes "changed"
+PUT {{base}}/activities/{{created.response.body.id}}
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "notes": "changed"
+}
+
+### Update with an overlapping time
+# EXPECTED: 400, the overlap text (it overlaps the activity a1)
+PUT {{base}}/activities/{{created.response.body.id}}
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "start": "2026-11-07T09:30",
+  "end": "2026-11-07T10:00"
+}
+
+### Update an activity that does not exist
+# EXPECTED: 404 { "error": "Not found." }
+PUT {{base}}/activities/zzz
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "notes": "changed"
+}
+
+### Update another student's activity
+# EXPECTED: 404 { "error": "Not found." }
+PUT {{base}}/activities/a1
+X-User-Id: s2
+Content-Type: application/json
+
+{
+  "notes": "changed"
+}
+
+### Delete another student's activity
+# EXPECTED: 404 { "error": "Not found." }
+DELETE {{base}}/activities/a1
+X-User-Id: s2
+
+### Delete an activity that does not exist
+# EXPECTED: 404 { "error": "Not found." }
+DELETE {{base}}/activities/zzz
+X-User-Id: s1
+
+### Delete created activity
+# EXPECTED: 204 (no body)
+DELETE {{base}}/activities/{{created.response.body.id}}
+X-User-Id: s1
+
+### No sign-in
+# EXPECTED: 401 { "error": "Sign in required." }
+GET {{base}}/activities
+
+### Wrong role
+# EXPECTED: 403 { "error": "You are not allowed to do this." }
+GET {{base}}/activities
+X-User-Id: m1
+
+### Suspended account
+# EXPECTED: 403 { "error": "This account is suspended." }
+GET {{base}}/activities
+X-User-Id: s5
