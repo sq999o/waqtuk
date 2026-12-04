@@ -1,13 +1,26 @@
-// routes/accounts.js - the accounts slice: sign-in (sharing and admin users follow).
+// routes/accounts.js - the accounts slice: sign-in and sharing requests (admin users follow).
 // Owner: Dev 4. Every handler: sign-in and role (middleware), validate, database, answer.
 const express = require("express");
 const User = require("../models/User");
-const { messages, normalizeEmail, validateLogin, validateRegistration } = require("../validators/account");
+const Goal = require("../models/Goal");
+const SharingRequest = require("../models/SharingRequest");
+const currentUser = require("../middleware/currentUser");
+const requireRole = require("../middleware/requireRole");
+const {
+  messages, normalizeEmail, validateLogin, validateRegistration, validateSharingRequest,
+  validateTransition, validateAccept
+} = require("../validators/account");
 const { makeId } = require("../shared/ids");
-const { clean } = require("../shared/clean");
+const { TODAY } = require("../shared/time");
+const { clean, cleanAll } = require("../shared/clean");
 const { fail, failFromException } = require("../shared/http");
 
 const router = express.Router();
+
+// The seed inserts the records in file order, and _id starts with the creation time, so sorting
+// by _id gives the order in which the requests were made. -1 puts the newest first.
+const NEWEST_FIRST = { _id: -1 };
+const OLDEST_FIRST = { _id: 1 };
 
 // The user as a page may see it: no _id, no __v and never the password.
 function publicUser(user) {
@@ -73,6 +86,139 @@ router.post("/auth/login", async function (req, res) {
   catch (ex) {
     failFromException(res, ex);
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Student sharing requests: /api/sharing
+// ---------------------------------------------------------------------------------------------
+router.use("/sharing", currentUser, requireRole("student"));
+
+router.get("/sharing", async function (req, res) {
+  try {
+    const requests = await SharingRequest.find({ studentId: req.user.id }).sort(NEWEST_FIRST);
+
+    res.json(cleanAll(requests));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.post("/sharing", async function (req, res) {
+  try {
+    const body = req.body;
+    const mentor = await User.findOne({ id: body.mentorId });
+    const goals = await Goal.find({ studentId: req.user.id });
+    const requests = await SharingRequest.find({ studentId: req.user.id });
+    const check = validateSharingRequest(body, {
+      studentId: req.user.id, mentor: mentor, goals: goals, requests: requests
+    });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    const request = await SharingRequest.create({
+      id: makeId("r"),
+      studentId: req.user.id, // from the signed-in user, never from the body
+      mentorId: mentor.id,
+      from: body.from,
+      to: body.to,
+      // A value chosen twice is kept once.
+      scope: [...new Set(body.scope)],
+      goalIds: [...new Set(body.goalIds)],
+      status: "pending"
+    });
+
+    res.status(201).json(clean(request));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// One status change of a request: find it with its owner in the filter (404 when missing or not
+// his), check it is still in the expected status (400), then save the new status and the day.
+// ownerField is "studentId" or "mentorId".
+async function changeStatus(req, res, ownerField, check, nextStatus) {
+  try {
+    const filter = { id: req.params.id };
+
+    filter[ownerField] = req.user.id;
+
+    const request = await SharingRequest.findOne(filter);
+
+    if (request === null) return fail(res, 404, "Not found.");
+
+    const result = await check(request);
+
+    if (!result.ok) return fail(res, 400, result.error);
+
+    await SharingRequest.updateOne({ id: request.id }, {
+      $set: { status: nextStatus, decidedOn: TODAY }
+    });
+
+    const saved = await SharingRequest.findOne({ id: request.id });
+
+    res.json(clean(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+}
+
+// A pending request is cancelled; an accepted one is revoked.
+router.put("/sharing/:id/cancel", function (req, res) {
+  return changeStatus(req, res, "studentId", r => validateTransition(r, "pending"), "cancelled");
+});
+
+router.put("/sharing/:id/revoke", function (req, res) {
+  return changeStatus(req, res, "studentId", r => validateTransition(r, "accepted"), "revoked");
+});
+
+// ---------------------------------------------------------------------------------------------
+// Mentor requests: /api/mentor/requests
+// ---------------------------------------------------------------------------------------------
+router.use("/mentor/requests", currentUser, requireRole("mentor"));
+
+// Each request comes with the student's mentor-facing name only: never his real name, email
+// or password.
+router.get("/mentor/requests", async function (req, res) {
+  try {
+    const requests = await SharingRequest.find({ mentorId: req.user.id }).sort(OLDEST_FIRST);
+    const studentIds = requests.map(r => r.studentId);
+    const students = await User.find({ id: { $in: studentIds } });
+
+    const result = requests.map(function (request) {
+      const student = students.find(s => s.id === request.studentId);
+
+      return {
+        ...clean(request),
+        student: { id: request.studentId, mentorName: student ? student.mentorName : "" }
+      };
+    });
+
+    res.json(result);
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.put("/mentor/requests/:id/accept", function (req, res) {
+  return changeStatus(req, res, "mentorId", async function (request) {
+    const student = await User.findOne({ id: request.studentId });
+    const goals = await Goal.find({ studentId: request.studentId });
+    const requests = await SharingRequest.find({ studentId: request.studentId });
+
+    return validateAccept(request, { student: student, goals: goals, requests: requests });
+  }, "accepted");
+});
+
+router.put("/mentor/requests/:id/decline", function (req, res) {
+  return changeStatus(req, res, "mentorId", r => validateTransition(r, "pending"), "declined");
+});
+
+router.put("/mentor/requests/:id/end", function (req, res) {
+  return changeStatus(req, res, "mentorId", r => validateTransition(r, "accepted"), "ended");
 });
 
 module.exports = router;
