@@ -1,18 +1,47 @@
+
 const express = require('express');
 
 const Activity = require('../models/Activity');
 const Category = require('../models/Category');
+const Goal = require('../models/Goal');
+
 const currentUser = require('../middleware/currentUser');
 const requireRole = require('../middleware/requireRole');
-const { validateActivity, validateDates } = require('../validators/activity');
+
+const {
+  validateActivity,
+  validateDates,
+  validatePeriod
+} = require('../validators/activity');
+
 const { makeId } = require('../shared/ids');
 const { clean, cleanAll } = require('../shared/clean');
-const { dayOf } = require('../shared/time');
+
+const {
+  dayOf,
+  getPeriodRange,
+  getPreviousRange,
+  startOfWeek,
+  endOfWeek
+} = require('../shared/time');
+
+const {
+  sumByCategory,
+  totalMinutes,
+  percentages,
+  topCategoryId,
+  compare
+} = require('../shared/stats');
+
+const { goalSummary } = require('../shared/goals');
+
 const { fail, failFromException } = require('../shared/http');
 
 const router = express.Router();
 
 router.use('/activities', currentUser, requireRole('student'));
+router.use('/dashboard', currentUser, requireRole('student'));
+router.use('/reports', currentUser, requireRole('student'));
 
 router.get('/activities', async function (req, res) {
   try {
@@ -34,6 +63,7 @@ router.get('/activities', async function (req, res) {
     );
 
     res.json(cleanAll(shown));
+
   } catch (ex) {
     failFromException(res, ex);
   }
@@ -51,6 +81,7 @@ router.get('/activities/:id', async function (req, res) {
     }
 
     res.json(clean(activity));
+
   } catch (ex) {
     failFromException(res, ex);
   }
@@ -85,6 +116,7 @@ router.post('/activities', async function (req, res) {
     });
 
     res.status(201).json(clean(activity));
+
   } catch (ex) {
     failFromException(res, ex);
   }
@@ -129,8 +161,13 @@ router.put('/activities/:id', async function (req, res) {
     }
 
     await Activity.updateOne(
-      { id: activity.id, studentId: req.user.id },
-      { $set: merged }
+      {
+        id: activity.id,
+        studentId: req.user.id
+      },
+      {
+        $set: merged
+      }
     );
 
     const saved = await Activity.findOne({
@@ -139,6 +176,7 @@ router.put('/activities/:id', async function (req, res) {
     });
 
     res.json(clean(saved));
+
   } catch (ex) {
     failFromException(res, ex);
   }
@@ -156,6 +194,101 @@ router.delete('/activities/:id', async function (req, res) {
     }
 
     res.sendStatus(204);
+
+  } catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.get('/dashboard', async function (req, res) {
+  try {
+    const period = req.query.period === undefined
+      ? 'week'
+      : req.query.period;
+
+    const offset = req.query.offset === undefined
+      ? '0'
+      : req.query.offset;
+
+    const check = validatePeriod(period, offset);
+
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    const numberOffset = Number(offset);
+
+    const range = getPeriodRange(period, numberOffset);
+    const previous = getPreviousRange(period, numberOffset);
+
+    const activities = await Activity.find({
+      studentId: req.user.id
+    });
+
+    const categories = await Category.find({});
+
+    const totals = sumByCategory(
+      activities,
+      range.from,
+      range.to
+    );
+
+    const total = totalMinutes(
+      activities,
+      range.from,
+      range.to
+    );
+
+    const previousTotal = totalMinutes(
+      activities,
+      previous.from,
+      previous.to
+    );
+
+    const comparison = compare(total, previousTotal);
+
+    const activeCategories = categories.filter(
+      c => totals[c.id] > 0
+    );
+
+    const percents = percentages(
+      activeCategories.map(c => totals[c.id])
+    );
+
+    const byCategory = activeCategories.map((c, index) => ({
+      categoryId: c.id,
+      minutes: totals[c.id],
+      percent: percents[index]
+    }));
+
+    const topId = topCategoryId(totals, categories);
+
+    const weekStart = startOfWeek(range.to);
+    const weekEnd = endOfWeek(weekStart);
+
+    const goals = await Goal.find({
+      studentId: req.user.id,
+      weekStart: weekStart
+    });
+
+    const weekTotals = sumByCategory(
+      activities,
+      weekStart,
+      weekEnd
+    );
+
+    const summary = goalSummary(goals, weekTotals);
+
+    res.json({
+      range,
+      totalMinutes: total,
+      previousTotal,
+      comparison,
+      byCategory,
+      topCategoryId: topId,
+      goalSummary: summary
+    });
+
   } catch (ex) {
     failFromException(res, ex);
   }
