@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -10,34 +9,38 @@ import {
   PageHeader,
   ProgressBar,
 } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  listGoals,
+  listCategories,
+  deleteGoal,
+} from '../../api/goals';
 import {
   TODAY,
   addDays,
   startOfWeek,
-  endOfWeek,
   formatDateLong,
   formatHours,
 } from '../../utils/time';
-import { sumByCategory } from '../../utils/stats';
-import { goalProgress, goalMessage } from '../../utils/goals';
 import GoalFormModal from './goals/GoalFormModal';
 import './Goals.css';
 
 export default function Goals() {
-  const {
-    myGoals = [],
-    myActivities = [],
-    getCategory,
-    deleteGoal,
-  } = useData();
-
+  const { userId } = useAuth();
   const toast = useToast();
 
   const [weekStart, setWeekStart] = useState(
     () => startOfWeek(TODAY)
   );
+
+  const [weekGoals, setWeekGoals] = useState([]);
+  const [summary, setSummary] = useState({
+    onTrack: 0,
+    total: 0,
+  });
+  const [categories, setCategories] = useState([]);
+  const [error, setError] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState(null);
@@ -48,17 +51,47 @@ export default function Goals() {
     document.title = 'Goals · Waqtuk';
   }, []);
 
-  const weekEnd = endOfWeek(weekStart);
+  async function loadGoals() {
+    setError('');
 
-  const weekGoals = myGoals.filter(
-    (goal) => goal.weekStart === weekStart
-  );
+    const res = await listGoals(userId, weekStart);
 
-  const totalsByCategory = sumByCategory(
-    myActivities,
-    weekStart,
-    weekEnd
-  );
+    if (!res.ok) {
+      setWeekGoals([]);
+      setSummary({ onTrack: 0, total: 0 });
+      setError(res.error);
+      return;
+    }
+
+    setWeekGoals(res.data.goals);
+    setSummary(res.data.summary);
+  }
+
+  async function loadCategories() {
+    const res = await listCategories(userId);
+
+    if (!res.ok) {
+      setCategories([]);
+      setError(res.error);
+      return;
+    }
+
+    setCategories(res.data);
+  }
+
+  useEffect(() => {
+    loadGoals();
+  }, [userId, weekStart]);
+
+  useEffect(() => {
+    loadCategories();
+  }, [userId]);
+
+  function getCategory(categoryId) {
+    return categories.find(
+      (category) => category.id === categoryId
+    );
+  }
 
   function previousWeek() {
     setWeekStart((current) => addDays(current, -7));
@@ -95,18 +128,19 @@ export default function Goals() {
     setDeleteError('');
   }
 
-  function handleDeleteGoal() {
+  async function handleDeleteGoal() {
     if (!selectedGoal) return;
 
-    const result = deleteGoal(selectedGoal.id);
+    const res = await deleteGoal(userId, selectedGoal.id);
 
-    if (!result.ok) {
-      setDeleteError(result.error);
+    if (!res.ok) {
+      setDeleteError(res.error);
       return;
     }
 
     closeDeleteGoal();
     toast.show('Goal deleted.');
+    await loadGoals();
   }
 
   function getProgressTone(status) {
@@ -121,8 +155,28 @@ export default function Goals() {
     return 'neutral';
   }
 
+  function getProgressMessage(progress) {
+    switch (progress.status) {
+      case 'reached':
+        return 'Reached';
+
+      case 'inProgress':
+      case 'missed':
+        return `Remaining ${formatHours(progress.diffMinutes)}`;
+
+      case 'withinLimit':
+        return `Allowance remaining ${formatHours(progress.diffMinutes)}`;
+
+      case 'exceeded':
+        return `Exceeded by ${formatHours(progress.diffMinutes)}`;
+
+      default:
+        return '';
+    }
+  }
+
   const selectedCategory = selectedGoal
-    ? getCategory?.(selectedGoal.categoryId)
+    ? getCategory(selectedGoal.categoryId)
     : null;
 
   const deleteMessage = selectedGoal
@@ -163,11 +217,21 @@ export default function Goals() {
         </Button>
       </div>
 
+      {error && (
+        <Alert tone="danger">
+          {error}
+        </Alert>
+      )}
+
       <div className="wq-goals-grid wq-g">
         <Card
           title="Goal list"
           className="wq-goals-list-card"
         >
+          <p>
+            {summary.onTrack} of {summary.total} goals on track
+          </p>
+
           {weekGoals.length === 0 ? (
             <div className="wq-goals-empty">
               <p>No goals for this week.</p>
@@ -179,12 +243,8 @@ export default function Goals() {
           ) : (
             <div className="wq-goals-list">
               {weekGoals.map((goal) => {
-                const category = getCategory?.(goal.categoryId);
-
-                const logged =
-                  totalsByCategory[goal.categoryId] ?? 0;
-
-                const progress = goalProgress(goal, logged);
+                const category = getCategory(goal.categoryId);
+                const progress = goal.progress;
 
                 return (
                   <div
@@ -245,7 +305,7 @@ export default function Goals() {
                       </span>
 
                       <Badge tone={getBadgeTone(progress.status)}>
-                        {goalMessage(goal, logged)}
+                        {getProgressMessage(progress)}
                       </Badge>
                     </div>
                   </div>
@@ -261,6 +321,8 @@ export default function Goals() {
         onClose={closeGoalForm}
         goal={selectedGoal}
         defaultWeekStart={weekStart}
+        categories={categories}
+        onSaved={loadGoals}
       />
 
       <ConfirmDialog
