@@ -1,0 +1,102 @@
+// validators/account.js - input checks for the accounts slice: sign-in, registration, sharing
+// requests and admin user management. Owner: Dev 4.
+// Pure functions: they get the input and the records they need, never touch the database,
+// and return { ok: true } or { ok: false, error: "exact message" }.
+// The texts are copied from src/utils/validators/account.js (Phase 4), so the pages show
+// res.error unchanged.
+const { isBlank, isEmail } = require("../shared/rules");
+
+const messages = {
+  // Sign-in and registration
+  loginRequired: "Email and password are required.",
+  invalidCredentials: "Invalid email or password.",
+  suspended: "Your account is suspended. Contact an administrator.",
+  registrationRequired: "Name and a valid email are required.",
+  emailRegistered: "This email is already registered.",
+  passwordShort: "Password must be at least 8 characters.",
+  passwordMismatch: "Passwords do not match.",
+  invalidRole: "Choose Student or Academic Mentor.",
+
+  // Admin user management
+  nameRequired: "Name is required.",
+  invalidEmail: "Enter a valid email address.",
+  duplicateEmail: "Duplicate email: another account uses this email.",
+  reasonRequired: "Reason is required.",
+  invalidStatus: "Choose Active or Suspended.",
+  alreadySuspended: "Invalid status change: this account is already suspended.",
+  alreadyActive: "Invalid status change: this account is already active.",
+  notAllowed: "You do not have permission to perform this action.",
+
+  // Sharing requests
+  datesRequired: "Enter valid start and end dates.",
+  invalidRange: "Invalid request: end date must be on or after the start date.",
+  mentorUnavailable: "Choose an active academic mentor.",
+  invalidSelection: "Choose valid information and goals to share.",
+  invalidGoals: "Choose your own goals from the week of the start date.",
+  emptySelection: "Choose information or at least one goal to share.",
+  duplicate: "A pending or accepted request already exists for this mentor.",
+  unavailable: "This request is no longer available. It was cancelled or replaced by the student."
+};
+
+function fail(error) {
+  return { ok: false, error: error };
+}
+
+// Emails are compared without spaces and without case, as in Phase 4.
+function normalizeEmail(email) {
+  return String(email).trim().toLowerCase();
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Sign-in and registration
+// ---------------------------------------------------------------------------------------------
+
+// Only the "both fields present" check. Whether they match a user is decided by the route,
+// because a wrong email and a wrong password must give the same answer (401).
+function validateLogin(body) {
+  if (typeof body.email !== "string" || isBlank(body.email) ||
+      typeof body.password !== "string" || body.password === "") {
+    return fail(messages.loginRequired);
+  }
+
+  return { ok: true };
+}
+
+// context = { users }: every user, to find an email that is already registered.
+function validateRegistration(body, context) {
+  if (typeof body.name !== "string" || isBlank(body.name) ||
+      typeof body.email !== "string" || !isEmail(body.email)) {
+    return fail(messages.registrationRequired);
+  }
+
+  // Phase 4: a missing role means student. Nobody can register an administrator.
+  const role = body.role === undefined ? "student" : body.role;
+
+  if (!["student", "mentor"].includes(role)) {
+    return fail(messages.invalidRole);
+  }
+
+  const email = normalizeEmail(body.email);
+
+  if (context.users.some(u => normalizeEmail(u.email) === email)) {
+    return fail(messages.emailRegistered);
+  }
+
+  if (typeof body.password !== "string" || body.password.length < 8) {
+    return fail(messages.passwordShort);
+  }
+
+  if (body.password !== body.confirmPassword) {
+    return fail(messages.passwordMismatch);
+  }
+
+  return { ok: true };
+}
+
+module.exports = {
+  messages,
+  normalizeEmail,
+  validateLogin,
+  validateRegistration
+};
