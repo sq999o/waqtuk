@@ -35,7 +35,9 @@ const messages = {
   activityRequired: 'Category, start and end date and time are required.',
   activityFuture: 'Activities cannot be in the future.',
   activityEndBeforeStart: 'End must be later than start.',
-  activityOverlap: 'This time overlaps an existing activity'
+  activityOverlap: 'This time overlaps an existing activity',
+  periodInvalid: 'Choose a valid period.',
+  offsetInvalid: 'Offset must be 0 or a negative whole number.'
 };
 
 function validateActivity(a, context) {
@@ -121,4 +123,25 @@ function validateDates(from, to, required) {
   return { ok: true };
 }
 
-module.exports = { validateActivity, validateDates, messages };
+function validatePeriod(period, offset) {
+
+  if (period !== 'day' && period !== 'week' && period !== 'month') {
+    return { ok: false, error: messages.periodInvalid };
+  }
+
+  const numberOffset = Number(offset);
+
+  if (
+    offset === '' ||
+    offset === null ||
+    offset === undefined ||
+    !Number.isInteger(numberOffset) ||
+    numberOffset > 0
+  ) {
+    return { ok: false, error: messages.offsetInvalid };
+  }
+
+  return { ok: true };
+}
+
+module.exports = { validateActivity, validateDates, validatePeriod, messages };
