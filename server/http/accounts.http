@@ -1,0 +1,122 @@
+# Accounts and sharing (Dev 4). VS Code REST Client: click "Send Request" above each request.
+# Run `npm run seed` first, then send the requests from top to bottom: each one expects the
+# changes of the ones above it. Users: s1 student (Student A), s5 suspended student,
+# m1 Mentor A, m2 Mentor B, m3 Mentor C, a1 admin. Every seed password is Password1.
+
+@host = http://localhost:8080/api
+
+#############################################################################################
+# POST /api/auth/login
+#############################################################################################
+
+### Log in as the student
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "student@example.com", "password": "Password1" }
+
+### Log in as the mentor
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "mentor@example.com", "password": "Password1" }
+
+### Log in as the admin (the email is matched without case or spaces)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": " Admin@Example.com ", "password": "Password1" }
+
+### ERROR 400: missing password
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "student@example.com" }
+
+### ERROR 401: wrong password
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "student@example.com", "password": "Password2" }
+
+### ERROR 401: unknown email (same answer as a wrong password)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "nobody@example.com", "password": "Password1" }
+
+### ERROR 403: suspended account (Student E)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "student.e@example.com", "password": "Password1" }
+
+#############################################################################################
+# POST /api/auth/register
+#############################################################################################
+
+### Register a student (role may be left out: student is the default)
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "role": "student",
+  "name": "Student G",
+  "email": "student.g@example.com",
+  "password": "Password1",
+  "confirmPassword": "Password1"
+}
+
+### The new student can log in
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "student.g@example.com", "password": "Password1" }
+
+### Register a mentor
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "role": "mentor",
+  "name": "Mentor D",
+  "email": "mentor.d@example.com",
+  "password": "Password1",
+  "confirmPassword": "Password1"
+}
+
+### ERROR 400: missing name
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "name": "", "email": "new@example.com", "password": "Password1", "confirmPassword": "Password1" }
+
+### ERROR 400: invalid email
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "name": "New", "email": "not-an-email", "password": "Password1", "confirmPassword": "Password1" }
+
+### ERROR 400: email already registered
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "name": "New", "email": "student@example.com", "password": "Password1", "confirmPassword": "Password1" }
+
+### ERROR 400: password shorter than 8
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "name": "New", "email": "new@example.com", "password": "Pass1", "confirmPassword": "Pass1" }
+
+### ERROR 400: passwords do not match
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "name": "New", "email": "new@example.com", "password": "Password1", "confirmPassword": "Password2" }
+
+### ERROR 400: an administrator cannot be registered
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "role": "admin", "name": "New", "email": "new@example.com", "password": "Password1", "confirmPassword": "Password1" }
