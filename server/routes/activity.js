@@ -1,0 +1,164 @@
+const express = require('express');
+
+const Activity = require('../models/Activity');
+const Category = require('../models/Category');
+const currentUser = require('../middleware/currentUser');
+const requireRole = require('../middleware/requireRole');
+const { validateActivity, validateDates } = require('../validators/activity');
+const { makeId } = require('../shared/ids');
+const { clean, cleanAll } = require('../shared/clean');
+const { dayOf } = require('../shared/time');
+const { fail, failFromException } = require('../shared/http');
+
+const router = express.Router();
+
+router.use('/activities', currentUser, requireRole('student'));
+
+router.get('/activities', async function (req, res) {
+  try {
+    const { from, to } = req.query;
+
+    const dates = validateDates(from, to, false);
+
+    if (!dates.ok) {
+      return fail(res, 400, dates.error);
+    }
+
+    const activities = await Activity.find({
+      studentId: req.user.id
+    }).sort({ start: -1 });
+
+    const shown = activities.filter(a =>
+      (!from || dayOf(a.start) >= from) &&
+      (!to || dayOf(a.start) <= to)
+    );
+
+    res.json(cleanAll(shown));
+  } catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.get('/activities/:id', async function (req, res) {
+  try {
+    const activity = await Activity.findOne({
+      id: req.params.id,
+      studentId: req.user.id
+    });
+
+    if (activity === null) {
+      return fail(res, 404, 'Not found.');
+    }
+
+    res.json(clean(activity));
+  } catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.post('/activities', async function (req, res) {
+  try {
+    const body = req.body;
+
+    const others = await Activity.find({
+      studentId: req.user.id
+    });
+
+    const categories = await Category.find({});
+
+    const check = validateActivity(body, {
+      activities: others,
+      categories: categories
+    });
+
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    const activity = await Activity.create({
+      id: makeId('a'),
+      studentId: req.user.id,
+      categoryId: body.categoryId,
+      start: body.start,
+      end: body.end,
+      notes: body.notes || ''
+    });
+
+    res.status(201).json(clean(activity));
+  } catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.put('/activities/:id', async function (req, res) {
+  try {
+    const activity = await Activity.findOne({
+      id: req.params.id,
+      studentId: req.user.id
+    });
+
+    if (activity === null) {
+      return fail(res, 404, 'Not found.');
+    }
+
+    const pick = (value, oldValue) =>
+      value === undefined ? oldValue : value;
+
+    const merged = {
+      categoryId: pick(req.body.categoryId, activity.categoryId),
+      start: pick(req.body.start, activity.start),
+      end: pick(req.body.end, activity.end),
+      notes: pick(req.body.notes, activity.notes)
+    };
+
+    const all = await Activity.find({
+      studentId: req.user.id
+    });
+
+    const others = all.filter(a => a.id !== activity.id);
+
+    const categories = await Category.find({});
+
+    const check = validateActivity(merged, {
+      activities: others,
+      categories: categories
+    });
+
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    await Activity.updateOne(
+      { id: activity.id, studentId: req.user.id },
+      { $set: merged }
+    );
+
+    const saved = await Activity.findOne({
+      id: activity.id,
+      studentId: req.user.id
+    });
+
+    res.json(clean(saved));
+  } catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.delete('/activities/:id', async function (req, res) {
+  try {
+    const result = await Activity.deleteOne({
+      id: req.params.id,
+      studentId: req.user.id
+    });
+
+    if (result.deletedCount === 0) {
+      return fail(res, 404, 'Not found.');
+    }
+
+    res.sendStatus(204);
+  } catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+module.exports = router;
