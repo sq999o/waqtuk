@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -10,8 +9,13 @@ import {
   Select,
   Textarea,
 } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  listReports,
+  decideReport,
+  listUsers,
+} from '../../api/goals';
 import { formatDateShort } from '../../utils/time';
 import './AdminReports.css';
 
@@ -35,14 +39,12 @@ const ERROR_MESSAGES = {
 };
 
 export default function AdminReports() {
-  const {
-    contentReports = [],
-    feedback = [],
-    getUser,
-    decideReport,
-  } = useData();
-
+  const { userId } = useAuth();
   const toast = useToast();
+
+  const [contentReports, setContentReports] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [error, setError] = useState('');
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('pending');
@@ -56,11 +58,38 @@ export default function AdminReports() {
     document.title = 'Reported content · Waqtuk';
   }, []);
 
+  async function loadReports() {
+    setError('');
+
+    const res = await listReports(userId, statusFilter);
+
+    if (!res.ok) {
+      setContentReports([]);
+      setError(res.error);
+      return;
+    }
+
+    setContentReports(res.data);
+
+    const usersRes = await listUsers(userId);
+
+    if (!usersRes.ok) {
+      setUsers([]);
+      setError(usersRes.error);
+      return;
+    }
+
+    setUsers(usersRes.data);
+  }
+
+  useEffect(() => {
+    setContentReports([]);
+    loadReports();
+  }, [userId, statusFilter]);
+
   const reportsWithDetails = contentReports.map(
     (report, index) => {
-      const feedbackItem = feedback.find(
-        (item) => item.id === report.feedbackId
-      );
+      const feedbackItem = report.feedback;
 
       const typeLabel =
         TYPE_LABELS[feedbackItem?.type] ?? 'Mentor feedback';
@@ -95,17 +124,15 @@ export default function AdminReports() {
       (report) => report.id === selectedId
     ) ?? filteredReports[0] ?? null;
 
-  const selectedFeedback = feedback.find(
-    (item) => item.id === selectedReport?.feedbackId
-  );
+  const selectedFeedback = selectedReport?.feedback;
 
   const author = selectedFeedback
-    ? getUser?.(selectedFeedback.mentorId)
+    ? users.find(
+        (user) => user.id === selectedFeedback.mentorId
+      )
     : null;
 
-  const reporter = selectedReport
-    ? getUser?.(selectedReport.reporterId)
-    : null;
+  const reporter = selectedReport?.reporter;
 
   const isClosed =
     selectedReport?.status === 'dismissed' ||
@@ -141,17 +168,20 @@ export default function AdminReports() {
     setDecisionError(error);
   }
 
-  function handleDismiss() {
+  async function handleDismiss() {
     if (!selectedReport || isClosed) return;
 
-    const result = decideReport(
+    const res = await decideReport(
+      userId,
       selectedReport.id,
-      'dismissed',
-      decisionReason
+      {
+        decision: 'dismissed',
+        reason: decisionReason,
+      }
     );
 
-    if (!result.ok) {
-      handleDecisionError(result.error);
+    if (!res.ok) {
+      handleDecisionError(res.error);
       return;
     }
 
@@ -160,6 +190,8 @@ export default function AdminReports() {
     setSelectedId(null);
 
     toast.show('Decision recorded. Report closed.');
+
+    await loadReports();
   }
 
   // Validate before showing the remove confirmation.
@@ -175,22 +207,25 @@ export default function AdminReports() {
     setRemoveOpen(true);
   }
 
-  // Confirm removal using the existing moderation action.
-  function handleConfirmRemove() {
+  // Confirm removal using the backend moderation action.
+  async function handleConfirmRemove() {
     if (!selectedReport || isClosed) {
       setRemoveOpen(false);
       return;
     }
 
-    const result = decideReport(
+    const res = await decideReport(
+      userId,
       selectedReport.id,
-      'removed',
-      decisionReason
+      {
+        decision: 'removed',
+        reason: decisionReason,
+      }
     );
 
-    if (!result.ok) {
+    if (!res.ok) {
       setRemoveOpen(false);
-      setDecisionError(result.error);
+      setDecisionError(res.error);
       return;
     }
 
@@ -200,6 +235,8 @@ export default function AdminReports() {
     setSelectedId(null);
 
     toast.show('Decision recorded. Report closed.');
+
+    await loadReports();
   }
 
   function formatReportDate(date) {
@@ -214,6 +251,12 @@ export default function AdminReports() {
         title="Reported content"
         subtitle="Review reports from students and record a decision."
       />
+
+      {error && (
+        <Alert tone="danger">
+          {error}
+        </Alert>
+      )}
 
       <div className="wq-adminreports-grid wq-g">
         <Card

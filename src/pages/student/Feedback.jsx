@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -9,7 +8,12 @@ import {
   PageHeader,
   SegmentedControl,
 } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
+import {
+  listFeedback,
+  listCategories,
+  listUsers,
+} from '../../api/goals';
 import {
   formatDateShort,
   formatDateLong,
@@ -31,21 +35,13 @@ const TYPE_CONFIG = {
   flag: { label: 'Flag', tone: 'danger' },
 };
 
-const REPORT_STATUS_MESSAGES = {
-  pending: 'Your report is pending review.',
-  dismissed: 'Your report was reviewed and dismissed.',
-  removed: 'Your report was reviewed and the content was removed.',
-};
-
 export default function Feedback() {
-  const {
-    myFeedback = [],
-    myGoals = [],
-    contentReports = [],
-    currentUser,
-    getUser,
-    getCategory,
-  } = useData();
+  const { userId } = useAuth();
+
+  const [myFeedback, setMyFeedback] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [error, setError] = useState('');
 
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
@@ -55,7 +51,55 @@ export default function Feedback() {
     document.title = 'Mentor feedback · Waqtuk';
   }, []);
 
-  // The selector returns visible feedback, newest first.
+  async function loadFeedback() {
+    setError('');
+
+    const feedbackRes = await listFeedback(userId);
+
+    if (!feedbackRes.ok) {
+      setMyFeedback([]);
+      setError(feedbackRes.error);
+      return;
+    }
+
+    setMyFeedback(feedbackRes.data);
+
+    const categoriesRes = await listCategories(userId);
+
+    if (!categoriesRes.ok) {
+      setCategories([]);
+      setError(categoriesRes.error);
+      return;
+    }
+
+    setCategories(categoriesRes.data);
+
+    const usersRes = await listUsers(userId);
+
+    if (!usersRes.ok) {
+      setUsers([]);
+      setError(usersRes.error);
+      return;
+    }
+
+    setUsers(usersRes.data);
+  }
+
+  useEffect(() => {
+    loadFeedback();
+  }, [userId]);
+
+  function getCategory(categoryId) {
+    return categories.find(
+      (category) => category.id === categoryId
+    );
+  }
+
+  function getUser(id) {
+    return users.find((user) => user.id === id);
+  }
+
+  // The server returns visible feedback, newest first.
   const filteredFeedback = myFeedback.filter(
     (item) =>
       filter === 'all' || item.type === filter
@@ -66,30 +110,19 @@ export default function Feedback() {
       (item) => item.id === selectedId
     ) ?? filteredFeedback[0] ?? null;
 
-  const selectedGoal = myGoals.find(
-    (goal) => goal.id === selectedItem?.goalId
-  );
+  const selectedGoal = selectedItem?.goal;
 
   const category = selectedGoal
-    ? getCategory?.(selectedGoal.categoryId)
+    ? getCategory(selectedGoal.categoryId)
     : null;
 
   const mentor = selectedItem
-    ? getUser?.(selectedItem.mentorId)
+    ? getUser(selectedItem.mentorId)
     : null;
 
   const selectedType = selectedItem
     ? TYPE_CONFIG[selectedItem.type] ?? TYPE_CONFIG.comment
     : null;
-
-  // Find this student's most recent report for the item.
-  const selectedReport = contentReports
-    .filter(
-      (report) =>
-        report.feedbackId === selectedItem?.id &&
-        report.reporterId === currentUser?.id
-    )
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
 
   function handleFilterChange(value) {
     setFilter(value);
@@ -118,6 +151,12 @@ export default function Feedback() {
         subtitle="Comments, suggestions and flags from mentors you share with."
       />
 
+      {error && (
+        <Alert tone="danger">
+          {error}
+        </Alert>
+      )}
+
       <div className="wq-feedback-grid wq-g">
         <Card
           title="Feedback"
@@ -143,7 +182,7 @@ export default function Feedback() {
                 const type =
                   TYPE_CONFIG[item.type] ?? TYPE_CONFIG.comment;
 
-                const itemMentor = getUser?.(item.mentorId);
+                const itemMentor = getUser(item.mentorId);
                 const isSelected = selectedItem?.id === item.id;
 
                 return (
@@ -225,10 +264,9 @@ export default function Feedback() {
                 Update your goals yourself if you agree.
               </p>
 
-              {selectedReport && (
+              {selectedItem.reported && (
                 <Alert tone="info">
-                  {REPORT_STATUS_MESSAGES[selectedReport.status] ??
-                    'Your report has been submitted.'}
+                  Your report has been submitted.
                 </Alert>
               )}
 
@@ -262,6 +300,7 @@ export default function Feedback() {
         open={reportOpen && Boolean(selectedItem)}
         onClose={() => setReportOpen(false)}
         item={selectedItem}
+        onReported={loadFeedback}
       />
     </div>
   );

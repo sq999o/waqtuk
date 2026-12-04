@@ -1,4 +1,3 @@
-
 import { useEffect, useId, useState } from 'react';
 import {
   Modal,
@@ -7,8 +6,9 @@ import {
   Alert,
   Button,
 } from '../../../components/ui';
-import { useData } from '../../../context/DataContext';
+import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
+import { reportFeedback } from '../../../api/goals';
 import './ReportDialog.css';
 
 const REASON_OPTIONS = [
@@ -22,8 +22,9 @@ export default function ReportDialog({
   open,
   onClose,
   item,
+  onReported,
 }) {
-  const { reportFeedback } = useData();
+  const { userId } = useAuth();
   const toast = useToast();
 
   const formId = useId();
@@ -41,25 +42,29 @@ export default function ReportDialog({
     setError('');
   }, [open, item?.id]);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (!item) return;
 
-    const result = reportFeedback(
+    const res = await reportFeedback(
+      userId,
       item.id,
-      reason,
-      details
+      {
+        reason,
+        details,
+      }
     );
 
-    if (!result.ok) {
-      setError(result.error);
+    if (!res.ok) {
+      setError(res.error);
       return;
     }
 
     setError('');
     onClose();
     toast.show('Report submitted for review.');
+    await onReported();
   }
 
   return (

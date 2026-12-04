@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Modal,
@@ -8,8 +7,12 @@ import {
   Button,
   Alert,
 } from '../../../components/ui';
-import { useData } from '../../../context/DataContext';
+import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
+import {
+  createGoal,
+  updateGoal,
+} from '../../../api/goals';
 import { startOfWeek } from '../../../utils/time';
 import './GoalFormModal.css';
 
@@ -29,13 +32,10 @@ export default function GoalFormModal({
   onClose,
   goal = null,
   defaultWeekStart,
+  categories = [],
+  onSaved,
 }) {
-  const {
-    myCategories = [],
-    addGoal,
-    updateGoal,
-  } = useData();
-
+  const { userId } = useAuth();
   const toast = useToast();
 
   const [values, setValues] = useState(() =>
@@ -51,10 +51,12 @@ export default function GoalFormModal({
     setError('');
   }, [open, goal, defaultWeekStart]);
 
-  const categoryOptions = myCategories.map((category) => ({
-    value: category.id,
-    label: category.name,
-  }));
+  const categoryOptions = categories
+    .filter((category) => category.active)
+    .map((category) => ({
+      value: category.id,
+      label: category.name,
+    }));
 
   function updateField(field, value) {
     setValues((previous) => ({
@@ -65,13 +67,13 @@ export default function GoalFormModal({
     if (error) setError('');
   }
 
-  function handleSave(event) {
+  async function handleSave(event) {
     event.preventDefault();
 
     const rawDate = values.weekStart.trim();
 
     // Only normalize a complete ISO date.
-    // Invalid input is left for the action validator.
+    // Invalid input is left for the server validator.
     const normalizedWeekStart =
       /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
         ? startOfWeek(rawDate)
@@ -87,17 +89,18 @@ export default function GoalFormModal({
       direction: values.direction,
     };
 
-    const result = goal
-      ? updateGoal(goal.id, payload)
-      : addGoal(payload);
+    const res = goal
+      ? await updateGoal(userId, goal.id, payload)
+      : await createGoal(userId, payload);
 
-    if (!result.ok) {
-      setError(result.error);
+    if (!res.ok) {
+      setError(res.error);
       return;
     }
 
     toast.show('Goal saved.');
     onClose();
+    await onSaved();
   }
 
   return (
@@ -163,7 +166,7 @@ export default function GoalFormModal({
           label="Target hours *"
           name="targetHours"
           type="number"
-          min="0"
+          min="1"
           max="168"
           step="any"
           value={values.targetHours}
@@ -171,7 +174,7 @@ export default function GoalFormModal({
             updateField('targetHours', event.target.value)
           }
           placeholder="e.g. 10"
-          hint="More than 0 and no more than 168 hours."
+          hint="Between 1 and 168 hours."
         />
 
         <fieldset className="wq-goalform-direction">
