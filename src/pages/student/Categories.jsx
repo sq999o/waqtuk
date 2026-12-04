@@ -1,10 +1,11 @@
-// Categories: read-only default categories and the student's own custom categories. Owner: Dev 2.
+// Categories: read-only default categories and the student's own custom categories, from the API. Owner: Dev 2.
 import { useEffect, useState } from 'react';
 import {
   Alert, Badge, Button, Card, CategoryDot, ConfirmDialog, Icon, Input, Modal, PageHeader, Select, Table,
 } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { addCategory, categoryUsage, deleteCategory, listCategories, renameCategory } from '../../api/catalog';
 import './Categories.css';
 
 // "4 activities and 1 goal"
@@ -25,43 +26,61 @@ function CategoryName({ category }) {
 }
 
 export default function Categories() {
-  const {
-    myCategories = [], myActivities = [], myGoals = [], addCategory, renameCategory, deleteCategory,
-  } = useData();
+  const { userId } = useAuth();
   const toast = useToast();
+
+  // The student's categories as the server sends them: active defaults, then his own.
+  const [categories, setCategories] = useState([]);
+  const [loadError, setLoadError] = useState('');
 
   // form: null (closed) or { id, name, error }; id is null when adding.
   const [form, setForm] = useState(null);
-  // removing: null (closed) or { category, reassignToId, error }.
+  // removing: null (closed) or { category, usedBy: { activities, goals }, reassignToId, error }.
   const [removing, setRemoving] = useState(null);
 
   useEffect(() => { document.title = 'Categories · Waqtuk'; }, []);
 
-  const defaults = myCategories.filter((c) => c.type === 'default');
-  const custom = myCategories.filter((c) => c.type === 'custom');
+  async function load() {
+    const res = await listCategories(userId);
+    if (res.ok) { setCategories(res.data); setLoadError(''); }
+    else setLoadError(res.error);
+  }
 
-  function saveForm(event) {
+  useEffect(() => {
+    load();
+  }, [userId]);
+
+  const defaults = categories.filter((c) => c.type === 'default');
+  const custom = categories.filter((c) => c.type === 'custom');
+
+  async function saveForm(event) {
     event.preventDefault();
-    const result = form.id ? renameCategory(form.id, form.name) : addCategory(form.name);
-    if (!result.ok) { setForm({ ...form, error: result.error }); return; }
+    const res = form.id ? await renameCategory(userId, form.id, form.name) : await addCategory(userId, form.name);
+    if (!res.ok) { setForm({ ...form, error: res.error }); return; }
     toast.show(form.id ? 'Category renamed.' : 'Category added.');
     setForm(null);
+    await load();
   }
 
-  function confirmDelete() {
-    const result = deleteCategory(removing.category.id, removing.reassignToId || null);
-    if (!result.ok) { setRemoving({ ...removing, error: result.error }); return; }
+  // The server counts what uses the category, so the right dialog opens.
+  async function openDelete(category) {
+    const res = await categoryUsage(userId, category.id);
+    if (!res.ok) { toast.show(res.error, 'error'); return; }
+    setRemoving({ category, usedBy: res.data, reassignToId: '', error: '' });
+  }
+
+  async function confirmDelete() {
+    const res = await deleteCategory(userId, removing.category.id, removing.reassignToId);
+    if (!res.ok) { setRemoving({ ...removing, error: res.error }); return; }
     toast.show('Category deleted.');
     setRemoving(null);
+    await load();
   }
 
-  const usedBy = removing && {
-    activities: myActivities.filter((a) => a.categoryId === removing.category.id).length,
-    goals: myGoals.filter((g) => g.categoryId === removing.category.id).length,
-  };
+  const usedBy = removing?.usedBy;
   const inUse = usedBy && (usedBy.activities > 0 || usedBy.goals > 0);
   const reassignOptions = removing
-    ? myCategories.filter((c) => c.id !== removing.category.id).map((c) => ({ value: c.id, label: c.name }))
+    ? categories.filter((c) => c.id !== removing.category.id).map((c) => ({ value: c.id, label: c.name }))
     : [];
 
   const columns = [
@@ -74,7 +93,7 @@ export default function Categories() {
           <Button variant="secondary" size="sm" aria-label={`Rename ${c.name}`}
             onClick={() => setForm({ id: c.id, name: c.name, error: '' })}>Rename</Button>
           <Button variant="secondary" size="sm" aria-label={`Delete ${c.name}`}
-            onClick={() => setRemoving({ category: c, reassignToId: '', error: '' })}>Delete</Button>
+            onClick={() => openDelete(c)}>Delete</Button>
         </div>
       ),
     },
@@ -83,6 +102,7 @@ export default function Categories() {
   return (
     <div className="wq-categories">
       <PageHeader title="Categories" subtitle="Organise your time with default and custom categories." />
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <div className="wq-g wq-categories-grid">
         <Card title="Default categories">

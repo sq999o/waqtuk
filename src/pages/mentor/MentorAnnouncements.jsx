@@ -1,7 +1,8 @@
-// MentorAnnouncements: published announcements for mentors with search and a detail panel. Owner: Dev 2.
+// MentorAnnouncements: published announcements for mentors (API) with search and a detail panel. Owner: Dev 2.
 import { useEffect, useState } from 'react';
-import { Badge, Card, EmptyState, Input, PageHeader } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { Alert, Badge, Card, EmptyState, Input, PageHeader } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
+import { listAnnouncements } from '../../api/catalog';
 import { TODAY, addDays, formatDateShort } from '../../utils/time';
 import './MentorAnnouncements.css';
 
@@ -14,13 +15,24 @@ const dateLabel = (date) => `${formatDateShort(date)} ${date.slice(0, 4)}`;
 const isNew = (item) => item.date >= addDays(TODAY, -6) && item.date <= TODAY;
 
 export default function MentorAnnouncements() {
-  const { announcementsFor } = useData();
+  const { userId } = useAuth();
+  // Published announcements for mentors or all users, newest first, from the server.
+  const [all, setAll] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
 
   useEffect(() => { document.title = 'Announcements · Waqtuk'; }, []);
 
-  const all = typeof announcementsFor === 'function' ? announcementsFor('mentors') : [];
+  async function load() {
+    const res = await listAnnouncements(userId);
+    if (res.ok) { setAll(res.data); setLoadError(''); }
+    else setLoadError(res.error);
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId]);
   const query = search.trim().toLowerCase();
   const matches = all.filter((a) => `${a.title} ${a.body}`.toLowerCase().includes(query));
   // The first row is selected at the start, and again when the search hides the selected one.
@@ -29,6 +41,7 @@ export default function MentorAnnouncements() {
   return (
     <div className="wq-mentor-announcements">
       <PageHeader title="Announcements" subtitle="Messages from administrators for mentors." />
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <Card title="Announcements for mentors">
         {all.length === 0 ? (
