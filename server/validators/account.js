@@ -202,6 +202,68 @@ function validateAccept(request, context) {
   return { ok: true };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Admin user management
+// ---------------------------------------------------------------------------------------------
+
+// Optional filters of GET /api/admin/users, with the same values as the page's selects.
+function validateUserFilters(query) {
+  if (query.role !== undefined && !["all", "student", "mentor"].includes(query.role)) {
+    return fail(messages.invalidRole);
+  }
+
+  if (query.status !== undefined && !["all", "active", "suspended"].includes(query.status)) {
+    return fail(messages.invalidStatus);
+  }
+
+  return { ok: true };
+}
+
+// The admin edits only students and mentors, never an administrator.
+function validateManageable(user) {
+  if (!["student", "mentor"].includes(user.role)) {
+    return fail(messages.notAllowed);
+  }
+
+  return { ok: true };
+}
+
+// changes = { name, email } (old values already filled in). context = { user, users }
+function validateUserDetails(changes, context) {
+  if (typeof changes.name !== "string" || isBlank(changes.name)) {
+    return fail(messages.nameRequired);
+  }
+
+  if (typeof changes.email !== "string" || !isEmail(changes.email)) {
+    return fail(messages.invalidEmail);
+  }
+
+  const email = normalizeEmail(changes.email);
+
+  if (context.users.some(u => u.id !== context.user.id && normalizeEmail(u.email) === email)) {
+    return fail(messages.duplicateEmail);
+  }
+
+  return { ok: true };
+}
+
+// Same order as Phase 4: a valid status, a real change, then the reason.
+function validateStatusChange(user, status, reason) {
+  if (!["active", "suspended"].includes(status)) {
+    return fail(messages.invalidStatus);
+  }
+
+  if (user.status === status) {
+    return fail(status === "suspended" ? messages.alreadySuspended : messages.alreadyActive);
+  }
+
+  if (typeof reason !== "string" || isBlank(reason)) {
+    return fail(messages.reasonRequired);
+  }
+
+  return { ok: true };
+}
+
 module.exports = {
   messages,
   normalizeEmail,
@@ -209,5 +271,9 @@ module.exports = {
   validateRegistration,
   validateSharingRequest,
   validateTransition,
-  validateAccept
+  validateAccept,
+  validateUserFilters,
+  validateManageable,
+  validateUserDetails,
+  validateStatusChange
 };

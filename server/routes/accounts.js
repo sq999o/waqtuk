@@ -1,4 +1,4 @@
-// routes/accounts.js - the accounts slice: sign-in and sharing requests (admin users follow).
+// routes/accounts.js - the accounts slice: sign-in, sharing requests and admin user management.
 // Owner: Dev 4. Every handler: sign-in and role (middleware), validate, database, answer.
 const express = require("express");
 const User = require("../models/User");
@@ -8,7 +8,8 @@ const currentUser = require("../middleware/currentUser");
 const requireRole = require("../middleware/requireRole");
 const {
   messages, normalizeEmail, validateLogin, validateRegistration, validateSharingRequest,
-  validateTransition, validateAccept
+  validateTransition, validateAccept, validateUserFilters, validateManageable,
+  validateUserDetails, validateStatusChange
 } = require("../validators/account");
 const { makeId } = require("../shared/ids");
 const { TODAY } = require("../shared/time");
@@ -219,6 +220,115 @@ router.put("/mentor/requests/:id/decline", function (req, res) {
 
 router.put("/mentor/requests/:id/end", function (req, res) {
   return changeStatus(req, res, "mentorId", r => validateTransition(r, "accepted"), "ended");
+});
+
+// ---------------------------------------------------------------------------------------------
+// Admin user management: /api/admin/users
+// ---------------------------------------------------------------------------------------------
+router.use("/admin/users", currentUser, requireRole("admin"));
+
+// Students and mentors (the page never lists administrators). Optional filters:
+// search (part of the name or the email, any case), role (all, student, mentor) and
+// status (all, active, suspended).
+router.get("/admin/users", async function (req, res) {
+  try {
+    const query = req.query;
+    const check = validateUserFilters(query);
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    const filter = { role: { $in: ["student", "mentor"] } };
+
+    if (query.role !== undefined && query.role !== "all") filter.role = query.role;
+    if (query.status !== undefined && query.status !== "all") filter.status = query.status;
+
+    const users = await User.find(filter).sort(OLDEST_FIRST);
+    const search = String(query.search || "").trim().toLowerCase();
+    const shown = users.filter(u => (u.name + " " + u.email).toLowerCase().includes(search));
+
+    res.json(shown.map(publicUser));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Only name and email can change; a field that is not sent keeps its value.
+// The role, status and password in the body are ignored.
+router.put("/admin/users/:id", async function (req, res) {
+  try {
+    const user = await User.findOne({ id: req.params.id });
+
+    if (user === null) return fail(res, 404, "Not found.");
+
+    const manageable = validateManageable(user);
+
+    if (!manageable.ok) return fail(res, 403, manageable.error);
+
+    const pick = (value, oldValue) => (value === undefined ? oldValue : value);
+    const changes = {
+      name: pick(req.body.name, user.name),
+      email: pick(req.body.email, user.email)
+    };
+    const users = await User.find({});
+    const check = validateUserDetails(changes, { user: user, users: users });
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    await User.updateOne({ id: user.id }, {
+      $set: { name: changes.name.trim(), email: normalizeEmail(changes.email) }
+    });
+
+    const saved = await User.findOne({ id: user.id });
+
+    res.json(publicUser(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+// Suspending also ends the user's sharing: pending requests become cancelled and accepted ones
+// revoked, whether the user is the student or the mentor of the request. Reactivating does not
+// bring them back: sharing needs a new request and a new acceptance.
+// The reason is required, but the kit's User model has no field for it, so it is not stored.
+router.put("/admin/users/:id/status", async function (req, res) {
+  try {
+    const user = await User.findOne({ id: req.params.id });
+
+    if (user === null) return fail(res, 404, "Not found.");
+
+    const manageable = validateManageable(user);
+
+    if (!manageable.ok) return fail(res, 403, manageable.error);
+
+    const status = req.body.status;
+    const check = validateStatusChange(user, status, req.body.reason);
+
+    if (!check.ok) return fail(res, 400, check.error);
+
+    await User.updateOne({ id: user.id }, { $set: { status: status } });
+
+    if (status === "suspended") {
+      const ofUser = [{ studentId: user.id }, { mentorId: user.id }];
+
+      await SharingRequest.updateMany(
+        { $or: ofUser, status: "pending" },
+        { $set: { status: "cancelled", decidedOn: TODAY } }
+      );
+      await SharingRequest.updateMany(
+        { $or: ofUser, status: "accepted" },
+        { $set: { status: "revoked", decidedOn: TODAY } }
+      );
+    }
+
+    const saved = await User.findOne({ id: user.id });
+
+    res.json(publicUser(saved));
+  }
+  catch (ex) {
+    failFromException(res, ex);
+  }
 });
 
 module.exports = router;
