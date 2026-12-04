@@ -120,3 +120,149 @@ POST {{host}}/auth/register
 Content-Type: application/json
 
 { "role": "admin", "name": "New", "email": "new@example.com", "password": "Password1", "confirmPassword": "Password1" }
+
+#############################################################################################
+# Student sharing: GET and POST /api/sharing, PUT /api/sharing/:id/cancel and /revoke
+#############################################################################################
+
+### List my requests (s1), newest first
+GET {{host}}/sharing
+X-User-Id: s1
+
+### ERROR 401: no X-User-Id header
+GET {{host}}/sharing
+
+### ERROR 403: a mentor cannot use the student sharing routes
+GET {{host}}/sharing
+X-User-Id: m1
+
+### ERROR 403: suspended student
+GET {{host}}/sharing
+X-User-Id: s5
+
+### Send a request to Mentor C (the studentId and status in a body are ignored)
+# @name newRequest
+POST {{host}}/sharing
+X-User-Id: s1
+Content-Type: application/json
+
+{
+  "mentorId": "m3",
+  "from": "2026-11-02",
+  "to": "2026-11-08",
+  "scope": ["summary"],
+  "goalIds": ["g1"]
+}
+
+### ERROR 400: a pending request for Mentor C already exists
+POST {{host}}/sharing
+X-User-Id: s1
+Content-Type: application/json
+
+{ "mentorId": "m3", "from": "2026-11-02", "to": "2026-11-08", "scope": ["summary"], "goalIds": [] }
+
+### ERROR 400: end date before start date
+POST {{host}}/sharing
+X-User-Id: s1
+Content-Type: application/json
+
+{ "mentorId": "m3", "from": "2026-11-08", "to": "2026-11-02", "scope": ["summary"], "goalIds": [] }
+
+### ERROR 400: not a real date
+POST {{host}}/sharing
+X-User-Id: s1
+Content-Type: application/json
+
+{ "mentorId": "m3", "from": "2026-02-30", "to": "2026-11-08", "scope": ["summary"], "goalIds": [] }
+
+### ERROR 400: the mentor does not exist (also for an admin id or a suspended mentor)
+POST {{host}}/sharing
+X-User-Id: s1
+Content-Type: application/json
+
+{ "mentorId": "a1", "from": "2026-11-02", "to": "2026-11-08", "scope": ["summary"], "goalIds": [] }
+
+### ERROR 400: unknown information type
+POST {{host}}/sharing
+X-User-Id: s4
+Content-Type: application/json
+
+{ "mentorId": "m2", "from": "2026-11-02", "to": "2026-11-08", "scope": ["notes"], "goalIds": [] }
+
+### ERROR 400: a goal of another student
+POST {{host}}/sharing
+X-User-Id: s1
+Content-Type: application/json
+
+{ "mentorId": "m3", "from": "2026-11-02", "to": "2026-11-08", "scope": [], "goalIds": ["g7"] }
+
+### ERROR 400: nothing chosen to share
+POST {{host}}/sharing
+X-User-Id: s4
+Content-Type: application/json
+
+{ "mentorId": "m2", "from": "2026-11-02", "to": "2026-11-08", "scope": [], "goalIds": [] }
+
+### Cancel the new pending request
+PUT {{host}}/sharing/{{newRequest.response.body.$.id}}/cancel
+X-User-Id: s1
+
+### ERROR 400: second click on Cancel (request no longer available)
+PUT {{host}}/sharing/{{newRequest.response.body.$.id}}/cancel
+X-User-Id: s1
+
+### ERROR 400: a pending request cannot be revoked (r2 is pending)
+PUT {{host}}/sharing/r2/revoke
+X-User-Id: s1
+
+### ERROR 404: another student's request (r3 belongs to s2)
+PUT {{host}}/sharing/r3/cancel
+X-User-Id: s1
+
+### Revoke Mentor A's access (r1 is accepted)
+PUT {{host}}/sharing/r1/revoke
+X-User-Id: s1
+
+### ERROR 400: second click on Revoke
+PUT {{host}}/sharing/r1/revoke
+X-User-Id: s1
+
+#############################################################################################
+# Mentor requests: GET /api/mentor/requests, PUT .../accept, /decline, /end
+#############################################################################################
+
+### Requests addressed to Mentor A, each with the student's mentor-facing name only
+GET {{host}}/mentor/requests
+X-User-Id: m1
+
+### ERROR 403: a student cannot list mentor requests
+GET {{host}}/mentor/requests
+X-User-Id: s1
+
+### Accept r6 (pending, Student D): decidedOn becomes today
+PUT {{host}}/mentor/requests/r6/accept
+X-User-Id: m1
+
+### ERROR 400: second click on Accept
+PUT {{host}}/mentor/requests/r6/accept
+X-User-Id: m1
+
+### Decline r7 (pending, Student F)
+PUT {{host}}/mentor/requests/r7/decline
+X-User-Id: m1
+
+### ERROR 400: second click on Decline
+PUT {{host}}/mentor/requests/r7/decline
+X-User-Id: m1
+
+### End r4 (accepted, Student C)
+PUT {{host}}/mentor/requests/r4/end
+X-User-Id: m1
+
+### ERROR 400: second click on End
+PUT {{host}}/mentor/requests/r4/end
+X-User-Id: m1
+
+### ERROR 404: r2 is addressed to Mentor B, not Mentor A
+PUT {{host}}/mentor/requests/r2/accept
+X-User-Id: m1
