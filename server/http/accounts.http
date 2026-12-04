@@ -266,3 +266,132 @@ X-User-Id: m1
 ### ERROR 404: r2 is addressed to Mentor B, not Mentor A
 PUT {{host}}/mentor/requests/r2/accept
 X-User-Id: m1
+
+#############################################################################################
+# Admin users: GET /api/admin/users, PUT /api/admin/users/:id and /status
+#############################################################################################
+
+### Every student and mentor (administrators are not listed)
+GET {{host}}/admin/users
+X-User-Id: a1
+
+### Search by name or email, with role and status filters
+GET {{host}}/admin/users?search=student&role=student&status=active
+X-User-Id: a1
+
+### Only the suspended accounts
+GET {{host}}/admin/users?status=suspended
+X-User-Id: a1
+
+### ERROR 400: unknown role filter
+GET {{host}}/admin/users?role=admin
+X-User-Id: a1
+
+### ERROR 403: a student cannot manage users
+GET {{host}}/admin/users
+X-User-Id: s1
+
+### Edit Student B's name and email (role, status and password in the body are ignored)
+PUT {{host}}/admin/users/s2
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "Student B2", "email": "student.b2@example.com", "role": "admin" }
+
+### ERROR 400: invalid email
+PUT {{host}}/admin/users/s2
+X-User-Id: a1
+Content-Type: application/json
+
+{ "email": "not-an-email" }
+
+### ERROR 400: email used by another account
+PUT {{host}}/admin/users/s2
+X-User-Id: a1
+Content-Type: application/json
+
+{ "email": "mentor@example.com" }
+
+### ERROR 400: empty name
+PUT {{host}}/admin/users/s2
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": " " }
+
+### ERROR 404: unknown user
+PUT {{host}}/admin/users/s99
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "Nobody" }
+
+### ERROR 403: an administrator account cannot be edited here
+PUT {{host}}/admin/users/a1
+X-User-Id: a1
+Content-Type: application/json
+
+{ "name": "Admin" }
+
+### ERROR 400: suspending needs a reason
+PUT {{host}}/admin/users/s1/status
+X-User-Id: a1
+Content-Type: application/json
+
+{ "status": "suspended", "reason": "" }
+
+### Suspend Student A: his pending r2 becomes cancelled (r1 was already revoked above)
+PUT {{host}}/admin/users/s1/status
+X-User-Id: a1
+Content-Type: application/json
+
+{ "status": "suspended", "reason": "Repeated policy violations." }
+
+### Check: r2 is now cancelled (read as Mentor B)
+GET {{host}}/mentor/requests
+X-User-Id: m2
+
+### ERROR 403: Student A cannot log in any more
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "student@example.com", "password": "Password1" }
+
+### ERROR 400: already suspended
+PUT {{host}}/admin/users/s1/status
+X-User-Id: a1
+Content-Type: application/json
+
+{ "status": "suspended", "reason": "Again." }
+
+### Reactivate Student A (his requests stay cancelled and revoked)
+PUT {{host}}/admin/users/s1/status
+X-User-Id: a1
+Content-Type: application/json
+
+{ "status": "active", "reason": "Appeal accepted." }
+
+### ERROR 400: already active
+PUT {{host}}/admin/users/s1/status
+X-User-Id: a1
+Content-Type: application/json
+
+{ "status": "active", "reason": "Again." }
+
+### ERROR 400: unknown status
+PUT {{host}}/admin/users/s1/status
+X-User-Id: a1
+Content-Type: application/json
+
+{ "status": "deleted", "reason": "Test." }
+
+### Suspend Mentor A: his accepted r3 becomes revoked (as the mentor of the request)
+PUT {{host}}/admin/users/m1/status
+X-User-Id: a1
+Content-Type: application/json
+
+{ "status": "suspended", "reason": "Account review." }
+
+### Check: s2's request r3 is now revoked
+GET {{host}}/sharing
+X-User-Id: s2
