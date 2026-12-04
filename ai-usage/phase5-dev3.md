@@ -43,3 +43,11 @@
 - **I can explain every line I committed:** 
 
 - **Evidence:** Both Phase 5 ChatGPT development conversations are included in my individual AI evidence submission. The conversations document the prompts, generated code, revisions, implementation explanations and testing guidance. The AI-generated code was primarily provided as text and manually integrated into the repository.
+Edit only this file. The team leader copies the four files into the "Phase 5 - Back-End" section of AI_USAGE.md at submission time.
+Never write a connection string, key or .env line here or in any AI tool: write [REDACTED].
+
+- **AI tools used (name and version, or "none"):**
+- **What I used them for (design, code, tests, docs, debugging):**
+- **Files where AI helped (paths):**
+- **What I checked or changed myself:**
+- **I can explain every line I committed:** yes / no
