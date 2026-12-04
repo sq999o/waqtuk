@@ -158,3 +158,53 @@ X-User-Id: m1
 # EXPECTED: 403 { "error": "This account is suspended." }
 GET {{base}}/activities
 X-User-Id: s5
+
+### Dashboard: current week (default)
+# EXPECTED: 200, range 2026-11-02 to 2026-11-08, totalMinutes 2040,
+#           byCategory percents 18, 25, 16, 9, 15, 17, topCategoryId cat-work, goalSummary 3 of 4
+GET {{base}}/dashboard
+X-User-Id: s1
+
+### Dashboard: previous week
+# EXPECTED: 200, range 2026-10-26 to 2026-11-01, totalMinutes 1840
+GET {{base}}/dashboard?period=week&offset=-1
+X-User-Id: s1
+
+### Dashboard: today
+# EXPECTED: 200, range 2026-11-07 to 2026-11-07, totalMinutes 150 (Study 90 and Work 60)
+GET {{base}}/dashboard?period=day
+X-User-Id: s1
+
+### Dashboard: this month
+# EXPECTED: 200, range 2026-11-01 to 2026-11-07
+GET {{base}}/dashboard?period=month
+X-User-Id: s1
+
+### Dashboard: another student with no activities
+# EXPECTED: 200, totalMinutes 0, byCategory [], topCategoryId null
+GET {{base}}/dashboard
+X-User-Id: s2
+
+### Dashboard: invalid period
+# EXPECTED: 400 { "error": "Choose a valid period." }
+GET {{base}}/dashboard?period=year
+X-User-Id: s1
+
+### Dashboard: invalid offset
+# EXPECTED: 400 { "error": "Offset must be 0 or a negative whole number." }
+GET {{base}}/dashboard?offset=1
+X-User-Id: s1
+
+### Dashboard: no sign-in
+# EXPECTED: 401 { "error": "Sign in required." }
+GET {{base}}/dashboard
+
+### Dashboard: wrong role
+# EXPECTED: 403 { "error": "You are not allowed to do this." }
+GET {{base}}/dashboard
+X-User-Id: m1
+
+### Dashboard: suspended account
+# EXPECTED: 403 { "error": "This account is suspended." }
+GET {{base}}/dashboard
+X-User-Id: s5
