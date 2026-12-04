@@ -1,4 +1,3 @@
-
 import { useEffect, useId, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -11,19 +10,20 @@ import {
   ProgressBar,
   Textarea,
 } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import {
+  getMentorGoal,
+  addMentorFeedback,
+  listCategories,
+  listUsers,
+} from '../../api/goals';
 import {
   endOfWeek,
   formatDateLong,
   formatDateShort,
   formatHours,
 } from '../../utils/time';
-import { sumByCategory } from '../../utils/stats';
-import {
-  goalProgress,
-  goalMessage,
-} from '../../utils/goals';
 import './MentorGoal.css';
 
 const ACCESS_ERROR =
@@ -60,22 +60,40 @@ function getProgressTone(status) {
   return 'primary';
 }
 
+function getProgressMessage(progress) {
+  switch (progress.status) {
+    case 'reached':
+      return 'Reached';
+
+    case 'inProgress':
+    case 'missed':
+      return `Remaining ${formatHours(progress.diffMinutes)}`;
+
+    case 'withinLimit':
+      return `Allowance remaining ${formatHours(progress.diffMinutes)}`;
+
+    case 'exceeded':
+      return `Exceeded by ${formatHours(progress.diffMinutes)}`;
+
+    default:
+      return '';
+  }
+}
+
 export default function MentorGoal() {
   const { id: goalId } = useParams();
-
-  const {
-    sharedStudents = [],
-    getSharedData,
-    currentUser,
-    feedback = [],
-    getCategory,
-    addFeedback,
-  } = useData();
+  const { userId } = useAuth();
 
   const toast = useToast();
 
   const suggestionFormId = useId();
   const flagFormId = useId();
+
+  const [goalData, setGoalData] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const [comment, setComment] = useState('');
   const [commentError, setCommentError] = useState('');
@@ -88,57 +106,80 @@ export default function MentorGoal() {
   const [flagText, setFlagText] = useState('');
   const [flagError, setFlagError] = useState('');
 
-  // Find an accepted sharing request containing this goal.
-  const sharedEntry = sharedStudents.find(
-    (item) => item.request.goalIds.includes(goalId)
+  async function loadGoal() {
+    setLoading(true);
+    setError('');
+
+    const res = await getMentorGoal(userId, goalId);
+
+    if (!res.ok) {
+      setGoalData(null);
+      setError(res.error);
+      setLoading(false);
+      return;
+    }
+
+    setGoalData(res.data);
+
+    const categoriesRes = await listCategories(userId);
+
+    if (!categoriesRes.ok) {
+      setCategories([]);
+      setError(categoriesRes.error);
+      setLoading(false);
+      return;
+    }
+
+    setCategories(categoriesRes.data);
+
+    const usersRes = await listUsers(userId);
+
+    if (!usersRes.ok) {
+      setUsers([]);
+      setError(usersRes.error);
+      setLoading(false);
+      return;
+    }
+
+    setUsers(usersRes.data);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadGoal();
+  }, [userId, goalId]);
+
+  const goal = goalData?.goal;
+  const progress = goalData?.progress;
+  const student = goalData?.student;
+  const request = goalData?.request;
+  const feedback = goalData?.feedback ?? [];
+
+  const hasAccess = Boolean(
+    request && student && goal && progress
   );
-
-  const request = sharedEntry?.request;
-
-  const sharedData =
-    request && typeof getSharedData === 'function'
-      ? getSharedData(request.id)
-      : null;
-
-  const student = sharedData?.student;
-  const activities = sharedData?.activities ?? [];
-
-  const goal = sharedData?.goals?.find(
-    (item) => item.id === goalId
-  );
-
-  const hasAccess = Boolean(request && student && goal);
 
   const category = goal
-    ? getCategory?.(goal.categoryId)
+    ? categories.find(
+        (item) => item.id === goal.categoryId
+      )
     : null;
 
   const categoryName =
     category?.name ?? goal?.categoryId ?? '';
 
-  const totals = goal
-    ? sumByCategory(
-        activities,
-        goal.weekStart,
-        endOfWeek(goal.weekStart)
-      )
-    : {};
+  const currentUser = users.find(
+    (item) => item.id === userId
+  );
 
-  const logged = goal
-    ? totals[goal.categoryId] ?? 0
-    : 0;
-
-  const progress = goal
-    ? goalProgress(goal, logged)
-    : null;
+  const logged = progress?.logged ?? 0;
 
   // Only this mentor's visible feedback on this goal.
-  // Filter and sort create a new array.
   const discussion = feedback
     .filter(
       (item) =>
         item.goalId === goalId &&
-        item.mentorId === currentUser?.id &&
+        item.mentorId === userId &&
         item.removed !== true
     )
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -175,23 +216,24 @@ export default function MentorGoal() {
     setFlagError('');
   }, [flagOpen]);
 
-  function handlePostComment() {
+  async function handlePostComment() {
     if (!hasAccess) return;
 
-    const result = addFeedback({
-      goalId,
+    const res = await addMentorFeedback(userId, goalId, {
       type: 'comment',
       text: comment,
     });
 
-    if (!result.ok) {
-      setCommentError(result.error);
+    if (!res.ok) {
+      setCommentError(res.error);
       return;
     }
 
     setComment('');
     setCommentError('');
     toast.show('Comment posted.');
+
+    await loadGoal();
   }
 
   function openSuggestion() {
@@ -216,50 +258,46 @@ export default function MentorGoal() {
     setFlagError('');
   }
 
-  function handleSendSuggestion(event) {
+  async function handleSendSuggestion(event) {
     event.preventDefault();
 
-    if (!hasAccess) {
-      setSuggestionError(ACCESS_ERROR);
-      return;
-    }
+    if (!hasAccess) return;
 
-    const result = addFeedback({
-      goalId,
+    const res = await addMentorFeedback(userId, goalId, {
       type: 'suggestion',
       text: suggestionText,
     });
 
-    if (!result.ok) {
-      setSuggestionError(result.error);
+    if (!res.ok) {
+      setSuggestionError(res.error);
       return;
     }
 
     closeSuggestion();
     toast.show('Suggestion sent.');
+
+    await loadGoal();
   }
 
-  function handleSubmitFlag(event) {
+  async function handleSubmitFlag(event) {
     event.preventDefault();
 
-    if (!hasAccess) {
-      setFlagError(ACCESS_ERROR);
-      return;
-    }
+    if (!hasAccess) return;
 
-    const result = addFeedback({
-      goalId,
+    const res = await addMentorFeedback(userId, goalId, {
       type: 'flag',
       text: flagText,
     });
 
-    if (!result.ok) {
-      setFlagError(result.error);
+    if (!res.ok) {
+      setFlagError(res.error);
       return;
     }
 
     closeFlag();
     toast.show('Flag submitted.');
+
+    await loadGoal();
   }
 
   const scopeParts = [];
@@ -276,11 +314,21 @@ export default function MentorGoal() {
     scopeParts.push(`goal ${categoryName}`);
   }
 
-  if (!hasAccess) {
+  if (loading) {
+    return (
+      <div className="wq-mentorgoal">
+        <Alert tone="info">
+          Loading...
+        </Alert>
+      </div>
+    );
+  }
+
+  if (error || !hasAccess) {
     return (
       <div className="wq-mentorgoal">
         <Alert tone="danger">
-          {ACCESS_ERROR}
+          {error || ACCESS_ERROR}
         </Alert>
       </div>
     );
@@ -323,7 +371,7 @@ export default function MentorGoal() {
               Logged {formatHours(logged)} of{' '}
               {formatHours(goal.targetMinutes)}
               {' · '}
-              {goalMessage(goal, logged)}
+              {getProgressMessage(progress)}
             </p>
 
             <div className="wq-mentorgoal-discussion">
