@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth, homeForRole } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
+import { checkSession, login, register } from '../../api/accounts';
 import { Alert, Button, Card, Input, Radio } from '../../components/ui';
 import { messages as MESSAGES } from '../../utils/validators/account';
 import './LoginPage.css';
 
 export default function LoginPage() {
-  const { login, register, getUser } = useData();
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const [credentials, setCredentials] = useState({ email: '', password: '' });
   const [account, setAccount] = useState({ role: 'student', name: '', email: '', password: '', confirmPassword: '' });
   const [loginError, setLoginError] = useState(null);
   const [registerError, setRegisterError] = useState(null);
+  // One request at a time: the buttons are disabled while the server answers.
+  const [busy, setBusy] = useState(false);
   const loginErrorRef = useRef(null);
   const registerErrorRef = useRef(null);
 
@@ -21,26 +22,37 @@ export default function LoginPage() {
   useEffect(() => { if (registerError) registerErrorRef.current?.focus(); }, [registerError]);
 
   function enter(user) {
-    signIn(user.id);
+    signIn(user);
     navigate(homeForRole(user.role), { replace: true });
+  }
+  // Sends one request and shows the server's error text unchanged.
+  async function send(request, showError) {
+    if (busy) return;
+    setBusy(true);
+    const res = await request();
+    setBusy(false);
+    if (!res.ok) { showError({ message: res.error }); return; }
+    enter(res.data.user);
   }
   function submitLogin(event) {
     event.preventDefault();
-    const result = login(credentials.email, credentials.password);
-    if (!result.ok) { setLoginError({ message: result.error }); return; }
-    enter(result.user);
+    send(() => login(credentials.email, credentials.password), setLoginError);
   }
   function submitRegistration(event) {
     event.preventDefault();
-    const result = register(account);
-    if (!result.ok) { setRegisterError({ message: result.error }); return; }
-    enter(result.user);
+    send(() => register(account), setRegisterError);
   }
-  function preview(id, role) {
-    const user = getUser(id);
-    if (!user || user.role !== role) { setLoginError({ message: MESSAGES.accountUnavailable }); return; }
-    if (user.status !== 'active') { setLoginError({ message: MESSAGES.accountSuspended }); return; }
-    enter(user);
+  // The preview buttons sign in as the seed mentor or admin after the server confirms the
+  // account is still active (401 unknown, 403 suspended).
+  async function preview(id, role) {
+    if (busy) return;
+    setBusy(true);
+    const res = await checkSession(id);
+    setBusy(false);
+    if (res.ok && res.data.role === role) { enter(res.data); return; }
+    if (res.ok || res.status === 401) { setLoginError({ message: MESSAGES.accountUnavailable }); return; }
+    if (res.status === 403) { setLoginError({ message: MESSAGES.accountSuspended }); return; }
+    setLoginError({ message: res.error });
   }
   const changeLogin = field => event => {
     setCredentials(current => ({ ...current, [field]: event.target.value }));
@@ -67,13 +79,13 @@ export default function LoginPage() {
               value={credentials.email} onChange={changeLogin('email')} placeholder="name@example.com" />
             <Input id="login-password" label="Password *" name="password" type="password" required
               value={credentials.password} onChange={changeLogin('password')} placeholder="Enter your password" />
-            <Button type="submit" fullWidth>Log In</Button>
+            <Button type="submit" fullWidth disabled={busy}>Log In</Button>
           </form>
           <section className="wq-login-preview" aria-labelledby="login-preview-title">
             <h3 id="login-preview-title">Preview the other roles</h3>
             <div className="wq-login-preview-buttons">
-              <Button variant="secondary" onClick={() => preview('m1', 'mentor')}>Mentor view</Button>
-              <Button variant="secondary" onClick={() => preview('a1', 'admin')}>Administrator view</Button>
+              <Button variant="secondary" disabled={busy} onClick={() => preview('m1', 'mentor')}>Mentor view</Button>
+              <Button variant="secondary" disabled={busy} onClick={() => preview('a1', 'admin')}>Administrator view</Button>
             </div>
           </section>
         </Card>
@@ -99,7 +111,7 @@ export default function LoginPage() {
               <Input id="register-confirm" label="Confirm password *" name="confirmPassword" type="password" required
                 value={account.confirmPassword} onChange={changeAccount('confirmPassword')} placeholder="Repeat password" />
             </div>
-            <Button type="submit" fullWidth>Create Account</Button>
+            <Button type="submit" fullWidth disabled={busy}>Create Account</Button>
             <p className="wq-login-note">Administrator accounts are created by platform staff and cannot be registered here.</p>
           </form>
         </Card>
