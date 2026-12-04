@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -13,7 +12,12 @@ import {
   Table,
 } from '../../components/ui';
 import { DonutChart } from '../../components/charts';
-import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
+import {
+  getSharedStudent,
+  listSharedStudents,
+  listCategories,
+} from '../../api/goals';
 import {
   TODAY,
   addDays,
@@ -30,7 +34,6 @@ import {
   percentages,
   topCategoryId,
 } from '../../utils/stats';
-import { goalProgress, goalMessage } from '../../utils/goals';
 import './MentorStudent.css';
 
 function formatApprovedRange(from, to) {
@@ -59,6 +62,26 @@ function progressTone(status) {
   if (status === 'reached') return 'success';
   if (status === 'exceeded') return 'danger';
   return 'primary';
+}
+
+function progressMessage(progress) {
+  switch (progress.status) {
+    case 'reached':
+      return 'Reached';
+
+    case 'inProgress':
+    case 'missed':
+      return `Remaining ${formatHours(progress.diffMinutes)}`;
+
+    case 'withinLimit':
+      return `Allowance remaining ${formatHours(progress.diffMinutes)}`;
+
+    case 'exceeded':
+      return `Exceeded by ${formatHours(progress.diffMinutes)}`;
+
+    default:
+      return '';
+  }
 }
 
 function shortWeekDate(date) {
@@ -103,60 +126,109 @@ function makeWeeklyReports(from, to) {
 export default function MentorStudent() {
   const { id: requestId } = useParams();
   const navigate = useNavigate();
+  const { userId } = useAuth();
 
-  const {
-    sharedStudents = [],
-    getSharedData,
-    getCategory,
-    categories = [],
-  } = useData();
+  const [sharedData, setSharedData] = useState(null);
+  const [sharedStudents, setSharedStudents] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [visibleActivities, setVisibleActivities] = useState([]);
 
-  const sharedEntry = sharedStudents.find(
-    (entry) => entry.request.id === requestId
-  );
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
-  const request = sharedEntry?.request;
-
-  const sharedData =
-    request && typeof getSharedData === 'function'
-      ? getSharedData(requestId)
-      : null;
-
-  const student = sharedData?.student;
-  const activities = sharedData?.activities ?? [];
-  const goals = sharedData?.goals ?? [];
-
-  const hasAccess = Boolean(request && student);
-
-  const [viewFrom, setViewFrom] = useState(request?.from ?? '');
-  const [viewTo, setViewTo] = useState(request?.to ?? '');
+  const [viewFrom, setViewFrom] = useState('');
+  const [viewTo, setViewTo] = useState('');
 
   const [appliedRange, setAppliedRange] = useState({
-    from: request?.from ?? '',
-    to: request?.to ?? '',
+    from: '',
+    to: '',
   });
 
   const [rangeError, setRangeError] = useState('');
   const [selectedWeek, setSelectedWeek] = useState(null);
 
   useEffect(() => {
-    setViewFrom(request?.from ?? '');
-    setViewTo(request?.to ?? '');
+    let active = true;
 
-    setAppliedRange({
-      from: request?.from ?? '',
-      to: request?.to ?? '',
-    });
+    async function loadStudent() {
+      setLoading(true);
+      setError('');
+      setRangeError('');
+      setSharedData(null);
+      setVisibleActivities([]);
+      setSelectedWeek(null);
 
-    setRangeError('');
-    setSelectedWeek(null);
-  }, [requestId, request?.from, request?.to]);
+      const res = await getSharedStudent(userId, requestId);
+
+      if (!active) return;
+
+      if (!res.ok) {
+        setError(res.error);
+        setLoading(false);
+        return;
+      }
+
+      const studentsRes = await listSharedStudents(userId);
+
+      if (!active) return;
+
+      if (!studentsRes.ok) {
+        setError(studentsRes.error);
+        setLoading(false);
+        return;
+      }
+
+      const categoriesRes = await listCategories(userId);
+
+      if (!active) return;
+
+      if (!categoriesRes.ok) {
+        setError(categoriesRes.error);
+        setLoading(false);
+        return;
+      }
+
+      setSharedData(res.data);
+      setSharedStudents(studentsRes.data);
+      setCategories(categoriesRes.data);
+      setVisibleActivities(res.data.activities);
+
+      const { from, to } = res.data.request;
+
+      setViewFrom(from);
+      setViewTo(to);
+      setAppliedRange({ from, to });
+
+      setLoading(false);
+    }
+
+    loadStudent();
+
+    return () => {
+      active = false;
+    };
+  }, [userId, requestId]);
+
+  const request = sharedData?.request;
+  const student = sharedData?.student;
+  const activities = sharedData?.activities ?? [];
+  const goals = sharedData?.goals ?? [];
+
+  const hasAccess = Boolean(
+    request && student && request.id === requestId
+  );
 
   useEffect(() => {
     document.title = hasAccess
       ? `${student.mentorName} · Waqtuk`
       : 'Shared student · Waqtuk';
   }, [hasAccess, student?.mentorName]);
+
+  function getCategory(categoryId) {
+    return categories.find(
+      (category) => category.id === categoryId
+    );
+  }
 
   const studentOptions = sharedStudents.map(
     ({ request: itemRequest, student: itemStudent }) => ({
@@ -173,17 +245,12 @@ export default function MentorStudent() {
     }
   }
 
-  function handleApply() {
-    if (!request) return;
+  async function handleApply() {
+    if (!hasAccess) return;
 
-    const valid =
-      /^\d{4}-\d{2}-\d{2}$/.test(viewFrom) &&
-      /^\d{4}-\d{2}-\d{2}$/.test(viewTo) &&
-      viewFrom >= request.from &&
-      viewTo <= request.to &&
-      viewFrom <= viewTo;
-
-    if (!valid) {
+    // The API helper omits empty dates, so keep
+    // the original required-date check.
+    if (!viewFrom || !viewTo) {
       setRangeError(
         'Selected dates must be within the approved range, and View from cannot be after View to.'
       );
@@ -191,20 +258,37 @@ export default function MentorStudent() {
     }
 
     setRangeError('');
+
+    const res = await getSharedStudent(
+      userId,
+      requestId,
+      viewFrom,
+      viewTo
+    );
+
+    if (!res.ok) {
+      if (
+        res.status === 401 ||
+        res.status === 403 ||
+        res.status === 404
+      ) {
+        setSharedData(null);
+        setVisibleActivities([]);
+        setError(res.error);
+      } else {
+        setRangeError(res.error);
+      }
+
+      return;
+    }
+
+    setVisibleActivities(res.data.activities);
+
     setAppliedRange({
       from: viewFrom,
       to: viewTo,
     });
   }
-
-  const visibleActivities = activities.filter((activity) => {
-    const date = activity.start.slice(0, 10);
-
-    return (
-      date >= appliedRange.from &&
-      date <= appliedRange.to
-    );
-  });
 
   const scope = request?.scope ?? [];
   const showSummary = scope.includes('summary');
@@ -227,25 +311,25 @@ export default function MentorStudent() {
         ? scopeParts.join(' and ')
         : `${scopeParts.slice(0, -1).join(', ')} and ${scopeParts.at(-1)}`;
 
-  // Summary calculations use only approved activities.
+  // Summary calculations use the activities returned
+  // by the server for the selected dates.
   const totalsByCategory = sumByCategory(
-    activities,
+    visibleActivities,
     appliedRange.from,
     appliedRange.to
   );
 
   const total = totalMinutes(
-    activities,
+    visibleActivities,
     appliedRange.from,
     appliedRange.to
   );
 
-  // Follow the category order supplied by useData(),
-  // rather than the order of the logged activities.
+  // Follow the category order supplied by the lookup.
   const categoryTotals = Object.entries(totalsByCategory)
     .filter(([, minutes]) => minutes > 0)
     .map(([categoryId, minutes]) => {
-      const category = getCategory?.(categoryId);
+      const category = getCategory(categoryId);
 
       return {
         id: categoryId,
@@ -330,24 +414,14 @@ export default function MentorStudent() {
     color: item.color,
   }));
 
-  const goalRows = goals.map((goal) => {
-    const goalTotals = sumByCategory(
-      activities,
-      goal.weekStart,
-      endOfWeek(goal.weekStart)
-    );
-
-    const logged = goalTotals[goal.categoryId] ?? 0;
-    const progress = goalProgress(goal, logged);
-
-    return {
-      goal,
-      logged,
-      progress,
-      name: getCategory?.(goal.categoryId)?.name ??
-        goal.categoryId,
-    };
-  });
+  // Use server-calculated progress for the approved range.
+  const goalRows = goals.map((goal) => ({
+    goal,
+    logged: goal.progress.logged,
+    progress: goal.progress,
+    name: getCategory(goal.categoryId)?.name ??
+      goal.categoryId,
+  }));
 
   // Weekly reports are limited to three weeks and
   // to the approved sharing range.
@@ -385,7 +459,7 @@ export default function MentorStudent() {
     : null;
 
   const topName = topId
-    ? getCategory?.(topId)?.name ?? topId
+    ? getCategory(topId)?.name ?? topId
     : '—';
 
   const reportGoals = selectedReport
@@ -427,11 +501,21 @@ export default function MentorStudent() {
     },
   ];
 
-  if (!hasAccess) {
+  if (loading) {
+    return (
+      <div className="wq-mentorstudent">
+        <Alert tone="info">
+          Loading...
+        </Alert>
+      </div>
+    );
+  }
+
+  if (error || !hasAccess) {
     return (
       <div className="wq-mentorstudent">
         <Alert tone="danger">
-          Access unavailable: sharing was ended or revoked by the student.
+          {error || 'Access unavailable: sharing was ended or revoked by the student.'}
         </Alert>
       </div>
     );
@@ -567,7 +651,7 @@ export default function MentorStudent() {
                     Logged {formatHours(logged)} of{' '}
                     {formatHours(goal.targetMinutes)}
                     {' · '}
-                    {goalMessage(goal, logged)}
+                    {progressMessage(progress)}
                   </p>
 
                   <Button
@@ -597,16 +681,16 @@ export default function MentorStudent() {
           <div className="wq-mentorstudent-reports-grid wq-g">
             <div className="wq-mentorstudent-reports-list">
               <Table
-  columns={reportColumns}
-  rows={weeklyReports}
-  rowKey="id"
-  selectedKey={selectedReport?.id}
-  onRowClick={(row) => {
-    if (row.covered) {
-      setSelectedWeek(row.id);
-    }
-  }}
-/>
+                columns={reportColumns}
+                rows={weeklyReports}
+                rowKey="id"
+                selectedKey={selectedReport?.id}
+                onRowClick={(row) => {
+                  if (row.covered) {
+                    setSelectedWeek(row.id);
+                  }
+                }}
+              />
             </div>
 
             <div className="wq-mentorstudent-report-detail">
@@ -628,7 +712,7 @@ export default function MentorStudent() {
 
                   {reportGoals.map((goal) => {
                     const name =
-                      getCategory?.(goal.categoryId)?.name ??
+                      getCategory(goal.categoryId)?.name ??
                       goal.categoryId;
 
                     const logged =
