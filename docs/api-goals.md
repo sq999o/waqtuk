@@ -2,7 +2,7 @@
 
 Base URL: http://localhost:8080/api
 
-All documented endpoints require an active account. Student endpoints require the student role; mentor endpoints require the mentor role. Send the caller's ID in the `X-User-Id` header. Examples use `s1` for students and `m1` for mentors.
+All documented endpoints require an active account. Student endpoints require the student role; mentor endpoints require the mentor role; admin endpoints require the admin role. Send the caller's ID in the `X-User-Id` header. Examples use `s1` for students, `m1` for mentors, and `a1` for administrators.
 
 For POST and PUT, send JSON with `Content-Type: application/json`. Successful JSON responses omit MongoDB's `_id` and `__v`.
 
@@ -650,6 +650,176 @@ Content-Type: application/json
 | 403 | Caller is not a mentor | `{"error":"You are not allowed to do this."}` |
 | 403 | No accepted request shares this goal with the caller, or the request's student does not own the goal | `{"error":"Permission withdrawn: you no longer have access to this goal."}` |
 | 404 | Goal does not exist | `{"error":"Not found."}` |
+
+
+## GET /api/admin/reports
+
+**Who can call:** Active administrators. The examples use `X-User-Id: a1`.
+
+**Query:**
+
+| Name | Required | Meaning |
+| --- | --- | --- |
+| status | No | pending returns pending reports. closed returns reports whose status is dismissed or removed. |
+
+There is no request body. If status is omitted or has any other value, the current route applies no status filter. It does not return a validation error for other values. The route does not explicitly sort the results.
+
+Each result contains the cleaned report, its cleaned feedback, and the reporter's id, name, and mentorName. Passwords and email addresses are not included in the reporter object. Removed feedback is included for administrator review. Missing related feedback or users appear as null.
+
+**Example request:**
+
+```http
+GET http://localhost:8080/api/admin/reports?status=pending
+X-User-Id: a1
+```
+
+To list all reports, omit the query. To list closed reports, use `?status=closed`.
+
+**Example success: 200 OK**
+
+This illustrative excerpt shows one report. A fresh seed contains three pending reports: c1, c2, and c3.
+
+```json
+[
+  {
+    "id": "c1",
+    "feedbackId": "f1",
+    "reporterId": "s1",
+    "reason": "Inappropriate language",
+    "details": "Added by the reporter",
+    "status": "pending",
+    "decisionReason": "",
+    "date": "2026-11-06",
+    "feedback": {
+      "id": "f1",
+      "goalId": "g1",
+      "mentorId": "m1",
+      "type": "comment",
+      "text": "Steady progress this week.",
+      "detail": "",
+      "date": "2026-11-06",
+      "reported": true,
+      "removed": false
+    },
+    "reporter": {
+      "id": "s1",
+      "name": "Hammad Albalawi",
+      "mentorName": "Student A"
+    }
+  }
+]
+```
+
+If no reports match, the response is 200 with an empty array:
+
+```json
+[]
+```
+
+**Errors:**
+
+| Status | When | Exact response body |
+| --- | --- | --- |
+| 401 | Missing or unknown X-User-Id | `{"error":"Sign in required."}` |
+| 403 | Suspended account | `{"error":"This account is suspended."}` |
+| 403 | Caller is not an administrator | `{"error":"You are not allowed to do this."}` |
+
+## PUT /api/admin/reports/:id
+
+**Who can call:** Active administrators.
+
+**Path:** `id` is the application's content report ID, such as `c1`, not a feedback ID or MongoDB's `_id`.
+
+**Body:**
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| decision | Yes | dismissed or removed. |
+| reason | Yes | Must not be blank after trimming. Saved without leading or trailing whitespace as decisionReason. |
+
+The server first loads the report and its feedback. Missing records return 404.
+
+Validation then runs in this order:
+
+1. The decision must be dismissed or removed.
+2. The decision reason must not be blank.
+3. The report must still have status pending.
+4. For a removed decision, the feedback must not already have removed set to true.
+
+The server updates this report's status and decisionReason first. For a removed decision, it then marks the feedback as removed and closes all other pending reports for that feedback with the same status and reason. Each write is awaited before the next write begins.
+
+A dismissed decision closes only the selected report and leaves the feedback visible. Neither decision resets feedback.reported. The report's date remains its original submission date.
+
+**Example request:**
+
+```http
+PUT http://localhost:8080/api/admin/reports/c1
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"dismissed","reason":"  No violation found.  "}
+```
+
+**Example success: 200 OK**
+
+```json
+{
+  "id": "c1",
+  "feedbackId": "f1",
+  "reporterId": "s1",
+  "reason": "Inappropriate language",
+  "details": "Added by the reporter",
+  "status": "dismissed",
+  "decisionReason": "No violation found.",
+  "date": "2026-11-06"
+}
+```
+
+The response is the cleaned, updated report. It does not include the joined feedback or reporter objects returned by GET.
+
+**Removal example request:**
+
+```http
+PUT http://localhost:8080/api/admin/reports/c2
+X-User-Id: a1
+Content-Type: application/json
+
+{"decision":"removed","reason":"Content violates the rules."}
+```
+
+**Removal example success: 200 OK**
+
+```json
+{
+  "id": "c2",
+  "feedbackId": "f5",
+  "reporterId": "s2",
+  "reason": "Harassment",
+  "details": "",
+  "status": "removed",
+  "decisionReason": "Content violates the rules.",
+  "date": "2026-11-06"
+}
+```
+
+Feedback f5 becomes removed. Any other pending reports for f5 become removed with the same decisionReason. Reports that were already closed are unchanged.
+
+**Errors:**
+
+| Status | When | Exact response body |
+| --- | --- | --- |
+| 400 | Missing or invalid decision | `{"error":"Invalid report decision."}` |
+| 400 | Missing or blank decision reason | `{"error":"A decision reason is required."}` |
+| 400 | Report is no longer pending | `{"error":"Already handled: another administrator closed this report."}` |
+| 400 | Decision is removed and the feedback was already removed | `{"error":"Content unavailable: it was already removed."}` |
+| 401 | Missing or unknown X-User-Id | `{"error":"Sign in required."}` |
+| 403 | Suspended account | `{"error":"This account is suspended."}` |
+| 403 | Caller is not an administrator | `{"error":"You are not allowed to do this."}` |
+| 404 | Report or its feedback does not exist; also returned if the report disappears before the final read | `{"error":"Not found."}` |
+
+The already-handled check runs before the already-removed check. Repeating a successful removal normally returns the already-handled error because the report is now closed. The already-removed error requires a report that is still pending while its feedback is already removed.
+
+The writes are sequential, not an atomic transaction. If a later write fails, an earlier write may already have succeeded. Caught exceptions use the common error handling below.
 
 ## Error handling
 
