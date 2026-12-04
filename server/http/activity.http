@@ -208,3 +208,58 @@ X-User-Id: m1
 # EXPECTED: 403 { "error": "This account is suspended." }
 GET {{base}}/dashboard
 X-User-Id: s5
+
+### Reports: current week
+# EXPECTED: 200, totalMinutes 2040, previousRange 2026-10-26 to 2026-11-01, previousTotal 1840,
+#           percents 18, 25, 16, 9, 15, 17, and 4 goals (inProgress, reached, withinLimit, exceeded)
+GET {{base}}/reports?from=2026-11-02&to=2026-11-08
+X-User-Id: s1
+
+### Reports: two weeks (a fifth goal enters the range)
+# EXPECTED: 200, totalMinutes 3880, 5 goals (the goal of the week of 26 Oct is included)
+GET {{base}}/reports?from=2026-10-26&to=2026-11-08
+X-User-Id: s1
+
+### Reports: one day
+# EXPECTED: 200, totalMinutes 150, previousRange 2026-11-06 to 2026-11-06, goals []
+GET {{base}}/reports?from=2026-11-07&to=2026-11-07
+X-User-Id: s1
+
+### Reports: another student with no activities
+# EXPECTED: 200, totalMinutes 0, byCategory [], topCategoryId null, goals []
+GET {{base}}/reports?from=2026-11-02&to=2026-11-08
+X-User-Id: s2
+
+### Reports: missing dates
+# EXPECTED: 400 { "error": "Enter both dates as YYYY-MM-DD." }
+GET {{base}}/reports
+X-User-Id: s1
+
+### Reports: only one date
+# EXPECTED: 400 { "error": "Enter both dates as YYYY-MM-DD." }
+GET {{base}}/reports?from=2026-11-02
+X-User-Id: s1
+
+### Reports: a date that does not exist
+# EXPECTED: 400 { "error": "Enter both dates as YYYY-MM-DD." }
+GET {{base}}/reports?from=2026-02-31&to=2026-11-08
+X-User-Id: s1
+
+### Reports: from after to
+# EXPECTED: 400 { "error": "End date must be on or after the start date." }
+GET {{base}}/reports?from=2026-11-08&to=2026-11-02
+X-User-Id: s1
+
+### Reports: no sign-in
+# EXPECTED: 401 { "error": "Sign in required." }
+GET {{base}}/reports?from=2026-11-02&to=2026-11-08
+
+### Reports: wrong role
+# EXPECTED: 403 { "error": "You are not allowed to do this." }
+GET {{base}}/reports?from=2026-11-02&to=2026-11-08
+X-User-Id: m1
+
+### Reports: suspended account
+# EXPECTED: 403 { "error": "This account is suspended." }
+GET {{base}}/reports?from=2026-11-02&to=2026-11-08
+X-User-Id: s5

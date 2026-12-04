@@ -1,14 +1,12 @@
 
+
 const { isFuture } = require('../shared/time');
 const { isBlank } = require('../shared/rules');
 
-// 'YYYY-MM-DDTHH:mm', for example '2026-11-07T09:30'
 const dateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
-// 'YYYY-MM-DD', for example '2026-11-07'
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
-// True only for a real date: '2026-02-31' is rejected (JavaScript would turn it into 3 March).
 function isRealDate(text) {
   if (!datePattern.test(text)) {
     return false;
@@ -16,10 +14,10 @@ function isRealDate(text) {
 
   const date = new Date(text + 'T00:00:00Z');
 
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === text;
 }
 
-// True only for a real date and time, in the exact form 'YYYY-MM-DDTHH:mm'.
 function isRealDateTime(text) {
   if (!dateTimePattern.test(text)) {
     return false;
@@ -27,7 +25,8 @@ function isRealDateTime(text) {
 
   const date = new Date(text + ':00Z');
 
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 16) === text;
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 16) === text;
 }
 
 const messages = {
@@ -37,7 +36,9 @@ const messages = {
   activityEndBeforeStart: 'End must be later than start.',
   activityOverlap: 'This time overlaps an existing activity',
   periodInvalid: 'Choose a valid period.',
-  offsetInvalid: 'Offset must be 0 or a negative whole number.'
+  offsetInvalid: 'Offset must be 0 or a negative whole number.',
+  reportDatesInvalid: 'Enter both dates as YYYY-MM-DD.',
+  reportEndBeforeStart: 'End date must be on or after the start date.'
 };
 
 function validateActivity(a, context) {
@@ -50,7 +51,6 @@ function validateActivity(a, context) {
     return { ok: false, error: messages.activityRequired };
   }
 
-  // The server checks the format itself, even when the form already did.
   if (!isRealDateTime(a.start) || !isRealDateTime(a.end)) {
     return { ok: false, error: messages.activityRequired };
   }
@@ -78,6 +78,7 @@ function validateActivity(a, context) {
     if (a.start < other.end && a.end > other.start) {
 
       const d = new Date(other.start);
+
       const date = d.toLocaleDateString('en-GB', {
         weekday: 'short',
         day: 'numeric',
@@ -102,8 +103,6 @@ function validateActivity(a, context) {
   return { ok: true };
 }
 
-// Checks the optional or required query dates "from" and "to" ('YYYY-MM-DD').
-// required = true: both must be present (used later by reports and usage).
 function validateDates(from, to, required) {
   const values = [from, to];
 
@@ -144,4 +143,29 @@ function validatePeriod(period, offset) {
   return { ok: true };
 }
 
-module.exports = { validateActivity, validateDates, validatePeriod, messages };
+function validateReportRange(from, to) {
+
+  if (!isRealDate(from) || !isRealDate(to)) {
+    return {
+      ok: false,
+      error: messages.reportDatesInvalid
+    };
+  }
+
+  if (from > to) {
+    return {
+      ok: false,
+      error: messages.reportEndBeforeStart
+    };
+  }
+
+  return { ok: true };
+}
+
+module.exports = {
+  validateActivity,
+  validateDates,
+  validatePeriod,
+  validateReportRange,
+  messages
+};

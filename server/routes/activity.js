@@ -1,4 +1,5 @@
 
+
 const express = require('express');
 
 const Activity = require('../models/Activity');
@@ -11,7 +12,8 @@ const requireRole = require('../middleware/requireRole');
 const {
   validateActivity,
   validateDates,
-  validatePeriod
+  validatePeriod,
+  validateReportRange
 } = require('../validators/activity');
 
 const { makeId } = require('../shared/ids');
@@ -22,7 +24,9 @@ const {
   getPeriodRange,
   getPreviousRange,
   startOfWeek,
-  endOfWeek
+  endOfWeek,
+  addDays,
+  daysInRange
 } = require('../shared/time');
 
 const {
@@ -33,7 +37,7 @@ const {
   compare
 } = require('../shared/stats');
 
-const { goalSummary } = require('../shared/goals');
+const { goalSummary, goalProgress } = require('../shared/goals');
 
 const { fail, failFromException } = require('../shared/http');
 
@@ -99,7 +103,7 @@ router.post('/activities', async function (req, res) {
 
     const check = validateActivity(body, {
       activities: others,
-      categories: categories
+      categories
     });
 
     if (!check.ok) {
@@ -148,12 +152,11 @@ router.put('/activities/:id', async function (req, res) {
     });
 
     const others = all.filter(a => a.id !== activity.id);
-
     const categories = await Category.find({});
 
     const check = validateActivity(merged, {
       activities: others,
-      categories: categories
+      categories
     });
 
     if (!check.ok) {
@@ -268,7 +271,7 @@ router.get('/dashboard', async function (req, res) {
 
     const goals = await Goal.find({
       studentId: req.user.id,
-      weekStart: weekStart
+      weekStart
     });
 
     const weekTotals = sumByCategory(
@@ -287,6 +290,107 @@ router.get('/dashboard', async function (req, res) {
       byCategory,
       topCategoryId: topId,
       goalSummary: summary
+    });
+
+  } catch (ex) {
+    failFromException(res, ex);
+  }
+});
+
+router.get('/reports', async function (req, res) {
+  try {
+    const { from, to } = req.query;
+
+    const check = validateReportRange(from, to);
+
+    if (!check.ok) {
+      return fail(res, 400, check.error);
+    }
+
+    const range = { from, to };
+
+    const days = daysInRange(from, to);
+
+    const previousRange = {
+      from: addDays(from, -days),
+      to: addDays(from, -1)
+    };
+
+    const activities = await Activity.find({
+      studentId: req.user.id
+    });
+
+    const categories = await Category.find({});
+
+    const goals = await Goal.find({
+      studentId: req.user.id
+    });
+
+    const totals = sumByCategory(
+      activities,
+      from,
+      to
+    );
+
+    const total = totalMinutes(
+      activities,
+      from,
+      to
+    );
+
+    const previousTotal = totalMinutes(
+      activities,
+      previousRange.from,
+      previousRange.to
+    );
+
+    const comparison = compare(total, previousTotal);
+
+    const activeCategories = categories.filter(
+      c => totals[c.id] > 0
+    );
+
+    const percents = percentages(
+      activeCategories.map(c => totals[c.id])
+    );
+
+    const byCategory = activeCategories.map((c, index) => ({
+      categoryId: c.id,
+      minutes: totals[c.id],
+      percent: percents[index]
+    }));
+
+    const topId = topCategoryId(totals, categories);
+
+    const reportGoals = [];
+
+    for (const goal of goals) {
+      if (goal.weekStart >= from && goal.weekStart <= to) {
+
+        const weekTotals = sumByCategory(
+          activities,
+          goal.weekStart,
+          endOfWeek(goal.weekStart)
+        );
+
+        const minutes = weekTotals[goal.categoryId] || 0;
+
+        reportGoals.push({
+          ...clean(goal),
+          progress: goalProgress(goal, minutes)
+        });
+      }
+    }
+
+    res.json({
+      range,
+      totalMinutes: total,
+      previousRange,
+      previousTotal,
+      comparison,
+      byCategory,
+      topCategoryId: topId,
+      goals: reportGoals
     });
 
   } catch (ex) {
