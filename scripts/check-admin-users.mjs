@@ -51,12 +51,15 @@ try {
   const { AuthProvider } = await server.ssrLoadModule('/src/context/AuthContext.jsx');
   const { DataProvider } = await server.ssrLoadModule('/src/context/DataContext.jsx');
   const { ToastProvider } = await server.ssrLoadModule('/src/context/ToastContext.jsx');
+  const { ThemeProvider } = await server.ssrLoadModule('/src/context/ThemeContext.jsx');
   const Page = (await server.ssrLoadModule('/src/pages/admin/AdminUsers.jsx')).default;
-  const render = () => renderToStaticMarkup(h(MemoryRouter, null, h(ToastProvider, null, h(AuthProvider, null, h(DataProvider, null, h(Page))))));
-  test('admin page renders live accounts, filters, editable fields and read-only role/status', () => {
+  const render = () => renderToStaticMarkup(h(MemoryRouter, null, h(ThemeProvider, null, h(ToastProvider, null, h(AuthProvider, null, h(DataProvider, null, h(Page)))))));
+  // Phase 5: the accounts come from GET /api/admin/users after the first render (useEffect), so
+  // the first render shows the filters and the loading state, never the browser's demo users.
+  test('admin page renders the filters and waits for the server accounts', () => {
     const html = render();
-    for (const text of ['User management', 'Accounts', 'Account details', 'All roles', 'All statuses', 'Save Changes', 'Status management', 'Reactivate', 'Suspend', 'student@example.com']) assert.ok(html.includes(text), text);
-    assert.ok(/readonly=""/i.test(html));
+    for (const text of ['User management', 'Accounts', 'Account details', 'All roles', 'All statuses', 'Loading accounts...', 'Select an account to view its details.']) assert.ok(html.includes(text), text);
+    assert.ok(!html.includes('student@example.com'));
     assert.ok(!html.includes('Password1'));
     assert.ok(!html.includes('admin@example.com'));
   });
