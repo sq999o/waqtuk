@@ -3,6 +3,7 @@
 const express = require("express");
 const User = require("../models/User");
 const Goal = require("../models/Goal");
+const Category = require("../models/Category");
 const SharingRequest = require("../models/SharingRequest");
 const currentUser = require("../middleware/currentUser");
 const requireRole = require("../middleware/requireRole");
@@ -181,19 +182,45 @@ router.put("/sharing/:id/revoke", function (req, res) {
 router.use("/mentor/requests", currentUser, requireRole("mentor"));
 
 // Each request comes with the student's mentor-facing name only: never his real name, email
-// or password.
+// or password. A pending or accepted request also lists the goals it shares (category name,
+// week, target and direction), so the mentor can decide what he is accepting; a closed request
+// lists none.
 router.get("/mentor/requests", async function (req, res) {
   try {
     const requests = await SharingRequest.find({ mentorId: req.user.id }).sort(OLDEST_FIRST);
     const studentIds = requests.map(r => r.studentId);
     const students = await User.find({ id: { $in: studentIds } });
+    const open = requests.filter(r => ["pending", "accepted"].includes(r.status));
+    const goals = await Goal.find({ id: { $in: open.flatMap(r => r.goalIds) } });
+    const categories = await Category.find({ id: { $in: goals.map(g => g.categoryId) } });
+
+    function sharedGoals(request) {
+      if (!open.includes(request)) return [];
+
+      return request.goalIds
+        .map(id => goals.find(g => g.id === id && g.studentId === request.studentId))
+        .filter(goal => goal !== undefined)
+        .map(function (goal) {
+          const category = categories.find(c => c.id === goal.categoryId);
+
+          return {
+            id: goal.id,
+            categoryId: goal.categoryId,
+            categoryName: category ? category.name : "",
+            weekStart: goal.weekStart,
+            targetMinutes: goal.targetMinutes,
+            direction: goal.direction
+          };
+        });
+    }
 
     const result = requests.map(function (request) {
       const student = students.find(s => s.id === request.studentId);
 
       return {
         ...clean(request),
-        student: { id: request.studentId, mentorName: student ? student.mentorName : "" }
+        student: { id: request.studentId, mentorName: student ? student.mentorName : "" },
+        goals: sharedGoals(request)
       };
     });
 

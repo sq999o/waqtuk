@@ -48,21 +48,25 @@ try {
   const { AuthProvider } = await server.ssrLoadModule('/src/context/AuthContext.jsx');
   const { DataProvider } = await server.ssrLoadModule('/src/context/DataContext.jsx');
   const { ToastProvider } = await server.ssrLoadModule('/src/context/ToastContext.jsx');
+  const { ThemeProvider } = await server.ssrLoadModule('/src/context/ThemeContext.jsx');
   const render = async path => {
     const Page = (await server.ssrLoadModule(path)).default;
-    return renderToStaticMarkup(h(MemoryRouter, null, h(ToastProvider, null, h(AuthProvider, null, h(DataProvider, null, h(Page))))));
+    return renderToStaticMarkup(h(MemoryRouter, null, h(ThemeProvider, null, h(ToastProvider, null, h(AuthProvider, null, h(DataProvider, null, h(Page)))))));
   };
   const home = await render('/src/pages/mentor/MentorHome.jsx');
   const requests = await render('/src/pages/mentor/MentorRequests.jsx');
   const students = await render('/src/pages/mentor/MentorStudents.jsx');
-  test('mentor home renders the queue, safe access summary and empty announcements', () => {
-    for (const text of ['Mentor home', 'Sharing requests', 'Shared students', 'Student D', 'Student F', 'Next in queue', 'Open Overview', 'End Sharing', 'No announcements for mentors.']) assert.ok(home.includes(text), text);
+  // Phase 5: requests and announcements come from the API after the first render (useEffect), so
+  // the first render shows the prototype text and loading states, never the browser's demo data.
+  test('mentor home renders its sections and waits for the server requests', () => {
+    for (const text of ['Mentor home', 'Sharing requests', 'Shared students', 'Pending requests', 'Loading requests...', 'Loading students...', 'No announcements for mentors.']) assert.ok(home.includes(text), text);
   });
-  test('request page renders every pending request and the three recent decisions', () => {
-    for (const text of ['Accepted this term', 'Recent decisions', 'Student D', 'Student F', 'Student B', 'Student C', 'Student E', 'Decline']) assert.ok(requests.includes(text), text);
+  test('request page renders its sections and waits for the server requests', () => {
+    for (const text of ['Sharing requests', 'Accepted this term', 'Pending requests', 'Recent decisions', 'Loading requests...']) assert.ok(requests.includes(text), text);
   });
-  test('shared students page renders filters, approved rows and actions without private fields', () => {
-    for (const text of ['Goals shared', 'Ending soon', 'All scopes', 'Student A', 'Student B', 'Student C', 'Open', 'End']) assert.ok(students.includes(text), text);
+  test('shared students page renders its summary and waits for the server requests', () => {
+    for (const text of ['Shared students', 'Goals shared', 'Ending soon', 'Loading students...']) assert.ok(students.includes(text), text);
+    for (const html of [home, requests, students]) assert.ok(!/Student [A-F]/.test(html) && !html.includes('data-request-id='));
     assert.ok(!`${home}${requests}${students}`.includes('Password1'));
     assert.deepEqual(errors, []);
   });
