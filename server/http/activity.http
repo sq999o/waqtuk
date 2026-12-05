@@ -263,3 +263,52 @@ X-User-Id: m1
 # EXPECTED: 403 { "error": "This account is suspended." }
 GET {{base}}/reports?from=2026-11-02&to=2026-11-08
 X-User-Id: s5
+
+### Usage: 7 days
+# EXPECTED: 200 { "students": 14, "mentors": 3, "activities": 412, "requests": 27, "reports": 5 }
+GET {{base}}/admin/usage?from=2026-11-02&to=2026-11-08
+X-User-Id: a1
+
+### Usage: one day
+# EXPECTED: 200 { "students": 2, "mentors": 0, "activities": 59, "requests": 4, "reports": 1 }
+GET {{base}}/admin/usage?from=2026-11-07&to=2026-11-07
+X-User-Id: a1
+
+### Usage: 14 days
+# EXPECTED: 200 { "students": 28, "mentors": 6, "activities": 824, "requests": 54, "reports": 10 }
+GET {{base}}/admin/usage?from=2026-10-26&to=2026-11-08
+X-User-Id: a1
+
+### Usage: missing dates
+# EXPECTED: 400 { "error": "Enter both dates as YYYY-MM-DD." }
+GET {{base}}/admin/usage
+X-User-Id: a1
+
+### Usage: a date that does not exist
+# EXPECTED: 400 { "error": "Enter both dates as YYYY-MM-DD." }
+GET {{base}}/admin/usage?from=2026-02-31&to=2026-11-08
+X-User-Id: a1
+
+### Usage: from after to
+# EXPECTED: 400 { "error": "End date must be on or after the start date." }
+GET {{base}}/admin/usage?from=2026-11-08&to=2026-11-02
+X-User-Id: a1
+
+### Usage: no sign-in
+# EXPECTED: 401 { "error": "Sign in required." }
+GET {{base}}/admin/usage?from=2026-11-02&to=2026-11-08
+
+### Usage: a student is not allowed
+# EXPECTED: 403 { "error": "You are not allowed to do this." }
+GET {{base}}/admin/usage?from=2026-11-02&to=2026-11-08
+X-User-Id: s1
+
+### Usage: a mentor is not allowed
+# EXPECTED: 403 { "error": "You are not allowed to do this." }
+GET {{base}}/admin/usage?from=2026-11-02&to=2026-11-08
+X-User-Id: m1
+
+### Usage: suspended account
+# EXPECTED: 403 { "error": "This account is suspended." }
+GET {{base}}/admin/usage?from=2026-11-02&to=2026-11-08
+X-User-Id: s5
