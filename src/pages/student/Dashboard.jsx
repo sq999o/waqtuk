@@ -1,35 +1,79 @@
 // Dashboard: totals, charts and goal progress for a day, week or month. Owner: Dev 1.
-// Dashboard: totals, charts and goal progress for a day, week or month. Owner: Dev 1.
+// The numbers come from GET /api/dashboard; the page only draws them.
 import { useEffect, useState } from 'react';
-import { Button, Card, EmptyState, Icon, PageHeader, ProgressBar, SegmentedControl, StatCard } from '../../components/ui';
+import { Alert, Button, Card, EmptyState, Icon, PageHeader, ProgressBar, SegmentedControl, StatCard } from '../../components/ui';
 import { BarChart, DonutChart } from '../../components/charts';
-import { useData } from '../../context/DataContext';
-import { getPeriodRange, getPreviousRange, startOfWeek, endOfWeek, formatDuration } from '../../utils/time.js';
-import { sumByCategory, totalMinutes, compare, topCategoryId, percentages } from '../../utils/stats.js';
-import { goalSummary } from '../../utils/goals.js';
+import { useAuth } from '../../context/AuthContext';
+import { getDashboard, listCategoryLookups, listUserLookups } from '../../api/activity';
+import { getPeriodRange, formatDuration } from '../../utils/time.js';
 import ActivityFormModal from './activities/ActivityFormModal';
 import './Dashboard.css';
 
 export default function Dashboard() {
-  const { currentUser, myActivities = [], myCategories = [], myGoals = [] } = useData();
+  const { userId } = useAuth();
 
   // period: 'day' | 'week' | 'month'. offset: 0 is the current period, -1 the one before it
   const [period, setPeriod] = useState('week');
   const [offset, setOffset] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
 
+  // data: the answer of GET /api/dashboard (null until it arrives). categories: every category he can see
+  const [data, setData] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [userName, setUserName] = useState('');
+  const [loadError, setLoadError] = useState('');
+  // Changing this number loads the dashboard again (after an activity is saved)
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     document.title = 'Dashboard · Waqtuk';
   }, []);
 
-  // The shown period, the one to compare with, and their totals
-  const range = getPeriodRange(period, offset);
-  const previous = getPreviousRange(period, offset);
+  // The name for the greeting
+  useEffect(() => {
+    listUserLookups(userId).then(res => {
+      if (!res.ok) return;
 
-  const totals = sumByCategory(myActivities, range.from, range.to);
-  const total = totalMinutes(myActivities, range.from, range.to);
-  const previousTotal = totalMinutes(myActivities, previous.from, previous.to);
-  const change = compare(total, previousTotal);
+      const me = res.data.find(user => user.id === userId);
+
+      setUserName(me?.name || '');
+    });
+  }, [userId]);
+
+  // Load the dashboard of the shown period. `current` stops an old answer from replacing a newer one.
+  useEffect(() => {
+    let current = true;
+
+    async function load() {
+      const dashboardRes = await getDashboard(userId, period, offset);
+      const categoriesRes = await listCategoryLookups(userId);
+
+      if (!current) return;
+
+      if (!dashboardRes.ok || !categoriesRes.ok) {
+        setData(null);
+        setLoadError((!dashboardRes.ok ? dashboardRes : categoriesRes).error);
+        return;
+      }
+
+      setData(dashboardRes.data);
+      setCategories(categoriesRes.data);
+      setLoadError('');
+    }
+
+    load();
+
+    return () => {
+      current = false;
+    };
+  }, [userId, period, offset, reloadKey]);
+
+  // Only the label of the shown period is built here; every number comes from the server
+  const range = getPeriodRange(period, offset);
+
+  const total = data ? data.totalMinutes : 0;
+  const previousTotal = data ? data.previousTotal : 0;
+  const change = data ? data.comparison : { diffMinutes: 0, percent: 0 };
 
   // Greeting by the real hour of the day
   const hour = new Date().getHours();
@@ -42,25 +86,20 @@ export default function Dashboard() {
     greeting = 'Good afternoon';
   }
 
-  const firstName = currentUser?.name?.split(' ')[0] || 'Student';
+  const firstName = userName.split(' ')[0] || 'Student';
 
-  // Goals of the week that contains the last day of the shown period
-  const weekStart = startOfWeek(range.to);
-  const weekEnd = endOfWeek(weekStart);
+  // Goals of the week that contains the last day of the shown period: { onTrack, total }
+  const summary = data ? data.goalSummary : { onTrack: 0, total: 0 };
 
-  const goals = myGoals.filter(g => g.weekStart === weekStart);
-  const weekTotals = sumByCategory(myActivities, weekStart, weekEnd);
-  const summary = goalSummary(goals, weekTotals);
+  const categoryOf = id => categories.find(c => c.id === id);
 
-  // Only categories that have time in this period are drawn
-  const donutSegments = myCategories
-    .filter(c => totals[c.id] > 0)
-    .map(c => ({
-      id: c.id,
-      label: c.name,
-      minutes: totals[c.id],
-      color: c.color
-    }));
+  // The server lists only the categories that have time in this period, with their shares
+  const donutSegments = (data ? data.byCategory : []).map(item => ({
+    id: item.categoryId,
+    label: categoryOf(item.categoryId)?.name || 'Unknown',
+    minutes: item.minutes,
+    color: categoryOf(item.categoryId)?.color || 'var(--faint)'
+  }));
 
   const barData = donutSegments.map(c => ({
     key: c.id,
@@ -68,14 +107,14 @@ export default function Dashboard() {
     minutes: c.minutes
   }));
 
-  const topId = topCategoryId(totals, myCategories);
-  const topCategory = myCategories.find(c => c.id === topId);
-  const topMinutes = totals[topId] || 0;
+  // The largest category, with the same share the donut legend shows
+  const topItem = data
+    ? data.byCategory.find(item => item.categoryId === data.topCategoryId)
+    : null;
 
-  // Same percentages as the donut legend, so the two numbers always match
-  const shares = percentages(donutSegments.map(c => c.minutes));
-  const topIndex = donutSegments.findIndex(c => c.id === topId);
-  const topPercent = topIndex >= 0 ? shares[topIndex] : 0;
+  const topCategory = topItem ? categoryOf(topItem.categoryId) : null;
+  const topMinutes = topItem ? topItem.minutes : 0;
+  const topPercent = topItem ? topItem.percent : 0;
 
   const previousName =
     period === 'day' ? 'the previous day' :
@@ -134,7 +173,11 @@ export default function Dashboard() {
         </Button>
       </div>
 
-      {total === 0 ? (
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
+
+      {!data && !loadError && <p>Loading…</p>}
+
+      {data && total === 0 && (
         <EmptyState
           title="No activities recorded"
           message="Nothing is logged for this period yet, so there is no comparison to show."
@@ -144,7 +187,9 @@ export default function Dashboard() {
             </Button>
           }
         />
-      ) : (
+      )}
+
+      {data && total > 0 && (
         <>
           <div className="wq-g wq-dashboard-stats">
             <StatCard
@@ -206,6 +251,8 @@ export default function Dashboard() {
 
       <ActivityFormModal
         open={formOpen}
+        categories={categories.filter(c => c.active)}
+        onSaved={() => setReloadKey(key => key + 1)}
         onClose={() => setFormOpen(false)}
       />
     </div>

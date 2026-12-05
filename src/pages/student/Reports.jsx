@@ -1,15 +1,15 @@
 // Reports: totals, time distribution and weekly goals for any date range, with a print export. Owner: Dev 1.
 import { useEffect, useState } from 'react';
-import { Badge, Button, Card, CategoryDot, EmptyState, Input, PageHeader, Table } from '../../components/ui';
+import { Alert, Badge, Button, Card, CategoryDot, EmptyState, Input, PageHeader, Table } from '../../components/ui';
 import { DonutChart } from '../../components/charts';
-import { useData } from '../../context/DataContext';
-import { TODAY, getPeriodRange, endOfWeek, formatDateLong, formatDuration, formatHours } from '../../utils/time.js';
-import { sumByCategory, totalMinutes, percentages } from '../../utils/stats.js';
-import { goalProgress, goalMessage } from '../../utils/goals.js';
+import { useAuth } from '../../context/AuthContext';
+import { getReport, listCategoryLookups } from '../../api/activity';
+import { TODAY, getPeriodRange, formatDateLong, formatDuration, formatHours } from '../../utils/time.js';
+import { goalMessage } from '../../utils/goals.js';
 import './Reports.css';
 
 export default function Reports() {
-  const { myActivities = [], myCategories = [], myGoals = [] } = useData();
+  const { userId } = useAuth();
 
   // The report starts with the current week
   const initialRange = getPeriodRange('week');
@@ -20,9 +20,42 @@ export default function Reports() {
   const [applied, setApplied] = useState(initialRange);
   const [error, setError] = useState('');
 
+  // report: the answer of GET /api/reports (null until it arrives). categories: every category he can see
+  const [report, setReport] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [loadError, setLoadError] = useState('');
+
   useEffect(() => {
     document.title = 'Reports · Waqtuk';
   }, []);
+
+  // Load the report of the applied range. `current` stops an old answer from replacing a newer one.
+  useEffect(() => {
+    let current = true;
+
+    async function load() {
+      const reportRes = await getReport(userId, applied.from, applied.to);
+      const categoriesRes = await listCategoryLookups(userId);
+
+      if (!current) return;
+
+      if (!reportRes.ok || !categoriesRes.ok) {
+        setReport(null);
+        setLoadError((!reportRes.ok ? reportRes : categoriesRes).error);
+        return;
+      }
+
+      setReport(reportRes.data);
+      setCategories(categoriesRes.data);
+      setLoadError('');
+    }
+
+    load();
+
+    return () => {
+      current = false;
+    };
+  }, [userId, applied.from, applied.to]);
 
   function handleApply(event) {
     event.preventDefault();
@@ -57,19 +90,17 @@ export default function Reports() {
     setError('');
   }
 
-  const totals = sumByCategory(myActivities, applied.from, applied.to);
-  const total = totalMinutes(myActivities, applied.from, applied.to);
+  const total = report ? report.totalMinutes : 0;
 
-  // Only categories with time are listed; the shares add up to exactly 100
-  const activeCategories = myCategories.filter(c => totals[c.id] > 0);
-  const shares = percentages(activeCategories.map(c => totals[c.id]));
+  const categoryOf = id => categories.find(c => c.id === id);
 
-  const rows = activeCategories.map((category, index) => ({
-    id: category.id,
-    name: category.name,
-    color: category.color,
-    minutes: totals[category.id],
-    share: shares[index]
+  // The server lists only the categories with time, in category order, and the shares add up to exactly 100
+  const rows = (report ? report.byCategory : []).map(item => ({
+    id: item.categoryId,
+    name: categoryOf(item.categoryId)?.name || 'Unknown',
+    color: categoryOf(item.categoryId)?.color || 'var(--faint)',
+    minutes: item.minutes,
+    share: item.percent
   }));
 
   const segments = rows.map(row => ({
@@ -79,45 +110,30 @@ export default function Reports() {
     color: row.color
   }));
 
-  // Goals whose week starts inside the range
-  const goalRows = myGoals
-    .filter(goal =>
-      goal.weekStart >= applied.from &&
-      goal.weekStart <= applied.to
-    )
-    .map(goal => {
-      const category = myCategories.find(c => c.id === goal.categoryId);
+  // Goals whose week starts inside the range. The server counted the time of the goal's own week.
+  const goalRows = (report ? report.goals : []).map(goal => {
+    const actual = goal.progress.logged;
+    const message = goalMessage(goal, actual);
 
-      // The actual time is counted for the week of the goal, not for the whole range
-      const weekTotals = sumByCategory(
-        myActivities,
-        goal.weekStart,
-        endOfWeek(goal.weekStart)
-      );
+    let tone = 'neutral';
 
-      const actual = weekTotals[goal.categoryId] || 0;
-      const progress = goalProgress(goal, actual);
-      const message = goalMessage(goal, actual);
+    if (goal.progress.status === 'reached') {
+      tone = 'success';
+    } else if (message.startsWith('Exceeded')) {
+      tone = 'danger';
+    }
 
-      let tone = 'neutral';
-
-      if (progress.status === 'reached') {
-        tone = 'success';
-      } else if (message.startsWith('Exceeded')) {
-        tone = 'danger';
-      }
-
-      return {
-        id: goal.id,
-        category: category?.name || 'Unknown',
-        direction: goal.direction === 'atLeast' ? 'at least' : 'at most',
-        period: `Week of ${formatDateLong(goal.weekStart).replace(/ \d{4}$/, '')}`,
-        target: formatHours(goal.targetMinutes),
-        actual: formatHours(actual),
-        message,
-        tone
-      };
-    });
+    return {
+      id: goal.id,
+      category: categoryOf(goal.categoryId)?.name || 'Unknown',
+      direction: goal.direction === 'atLeast' ? 'at least' : 'at most',
+      period: `Week of ${formatDateLong(goal.weekStart).replace(/ \d{4}$/, '')}`,
+      target: formatHours(goal.targetMinutes),
+      actual: formatHours(actual),
+      message,
+      tone
+    };
+  });
 
   // No PDF library: the browser print dialog is the export
   function handleExport() {
@@ -237,9 +253,15 @@ export default function Reports() {
         </form>
       </Card>
 
-      {total === 0 ? (
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
+
+      {!report && !loadError && <p>Loading…</p>}
+
+      {report && total === 0 && (
         <EmptyState message="No activities found for the selected range." />
-      ) : (
+      )}
+
+      {report && total > 0 && (
         <>
           <div className="wq-g wq-reports-layout">
             <Card title="Category totals">
