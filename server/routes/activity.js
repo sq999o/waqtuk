@@ -5,6 +5,7 @@ const express = require('express');
 const Activity = require('../models/Activity');
 const Category = require('../models/Category');
 const Goal = require('../models/Goal');
+const Usage = require('../models/Usage');
 
 const currentUser = require('../middleware/currentUser');
 const requireRole = require('../middleware/requireRole');
@@ -288,7 +289,7 @@ router.get('/dashboard', async function (req, res) {
       previousTotal,
       comparison,
       byCategory,
-      topCategoryId: topId,
+      topCategoryId: topId ?? null,
       goalSummary: summary
     });
 
@@ -389,7 +390,7 @@ router.get('/reports', async function (req, res) {
       previousTotal,
       comparison,
       byCategory,
-      topCategoryId: topId,
+      topCategoryId: topId ?? null,
       goals: reportGoals
     });
 
@@ -397,5 +398,45 @@ router.get('/reports', async function (req, res) {
     failFromException(res, ex);
   }
 });
+
+router.get(
+  '/admin/usage',
+  currentUser,
+  requireRole('admin'),
+  async function (req, res) {
+    try {
+      const { from, to } = req.query;
+
+      const check = validateReportRange(from, to);
+
+      if (!check.ok) {
+        return fail(res, 400, check.error);
+      }
+
+      const days = daysInRange(from, to);
+
+      const usage = await Usage.findOne({});
+
+      const counts = {
+        students: usage?.students || 0,
+        mentors: usage?.mentors || 0,
+        activities: usage?.activities || 0,
+        requests: usage?.requests || 0,
+        reports: usage?.reports || 0
+      };
+
+      res.json({
+        students: Math.round(counts.students * days / 7),
+        mentors: Math.round(counts.mentors * days / 7),
+        activities: Math.round(counts.activities * days / 7),
+        requests: Math.round(counts.requests * days / 7),
+        reports: Math.round(counts.reports * days / 7)
+      });
+
+    } catch (ex) {
+      failFromException(res, ex);
+    }
+  }
+);
 
 module.exports = router;

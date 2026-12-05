@@ -2,9 +2,10 @@
 // Calendar: a month grid with a dot on the days that have activities, a panel for the selected day
 // and an "Activity details" panel. Owner: Dev 1.
 import { useEffect, useState } from 'react';
-import { Badge, Button, Card, CategoryDot, ConfirmDialog, EmptyState, Icon, PageHeader } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { Alert, Badge, Button, Card, CategoryDot, ConfirmDialog, EmptyState, Icon, PageHeader } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { deleteActivity, listActivities, listCategoryLookups } from '../../api/activity';
 import {
   TODAY, getPeriodRange, formatDateLong,
   formatTime, formatActivityRange,
@@ -16,12 +17,43 @@ import './Calendar.css';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function Calendar() {
-  const { myActivities = [], myCategories = [], deleteActivity } = useData();
+  const { userId } = useAuth();
   const toast = useToast();
+
+  // The student's activities and every category he can see, as the server sends them
+  const [myActivities, setMyActivities] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loadError, setLoadError] = useState('');
+
+  // Categories he can choose from when he adds or edits an activity: the active ones
+  const myCategories = categories.filter(c => c.active);
 
   useEffect(() => {
     document.title = 'Calendar · Waqtuk';
   }, []);
+
+  async function load() {
+    const activitiesRes = await listActivities(userId);
+    const categoriesRes = await listCategoryLookups(userId);
+
+    if (!activitiesRes.ok) {
+      setLoadError(activitiesRes.error);
+      return;
+    }
+
+    if (!categoriesRes.ok) {
+      setLoadError(categoriesRes.error);
+      return;
+    }
+
+    setMyActivities(activitiesRes.data);
+    setCategories(categoriesRes.data);
+    setLoadError('');
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId]);
 
   // monthOffset: 0 is the month of TODAY, -1 the month before it
   const [monthOffset, setMonthOffset] = useState(0);
@@ -72,12 +104,16 @@ export default function Calendar() {
   const dayActivities = activitiesOn(selectedDate);
   const detailsActivity = myActivities.find(a => a.id === detailsId);
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!removing) return;
 
-    const res = deleteActivity(removing.id);
+    const res = await deleteActivity(userId, removing.id);
 
-    if (!res.ok) return;
+    if (!res.ok) {
+      toast.show(res.error, 'error');
+      setRemoving(null);
+      return;
+    }
 
     toast.show('Activity deleted.');
 
@@ -86,10 +122,11 @@ export default function Calendar() {
     }
 
     setRemoving(null);
+    await load();
   }
 
   const categoryOf = activity =>
-    myCategories.find(c => c.id === activity.categoryId);
+    categories.find(c => c.id === activity.categoryId);
 
   // 'Sat 7 Nov 2026' -> 'Sat 7 Nov'
   function shortDate(date) {
@@ -124,6 +161,8 @@ export default function Calendar() {
           </Button>
         }
       />
+
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <div className="wq-g wq-calendar-layout">
         <Card title="Activity calendar">
@@ -307,6 +346,8 @@ export default function Calendar() {
         open={formOpen}
         activity={editing}
         defaultDate={selectedDate}
+        categories={myCategories}
+        onSaved={load}
         onClose={() => {
           setFormOpen(false);
           setEditing(null);

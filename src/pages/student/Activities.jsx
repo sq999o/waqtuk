@@ -1,8 +1,9 @@
 // Activities: the student's activity list with search, filters, add, edit and delete. Owner: Dev 1.
 import { useEffect, useState } from 'react';
-import { Button, Card, CategoryDot, ConfirmDialog, Icon, Input, PageHeader, Select, Table } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { Alert, Button, Card, CategoryDot, ConfirmDialog, Icon, Input, PageHeader, Select, Table } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { deleteActivity, listActivities, listCategoryLookups } from '../../api/activity';
 import { TODAY, getPeriodRange, formatDateLong, formatActivityRange } from '../../utils/time.js';
 import ActivityFormModal from './activities/ActivityFormModal';
 import './Activities.css';
@@ -11,12 +12,43 @@ import './Activities.css';
 const PAGE_SIZE = 5;
 
 export default function Activities() {
-  const { myActivities = [], myCategories = [], deleteActivity } = useData();
+  const { userId } = useAuth();
   const toast = useToast();
+
+  // The student's activities (newest first) and every category he can see, as the server sends them
+  const [myActivities, setMyActivities] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loadError, setLoadError] = useState('');
+
+  // Categories he can choose from: the active ones. Names and colors of any category come from `categories`.
+  const myCategories = categories.filter(c => c.active);
 
   useEffect(() => {
     document.title = 'Activities · Waqtuk';
   }, []);
+
+  async function load() {
+    const activitiesRes = await listActivities(userId);
+    const categoriesRes = await listCategoryLookups(userId);
+
+    if (!activitiesRes.ok) {
+      setLoadError(activitiesRes.error);
+      return;
+    }
+
+    if (!categoriesRes.ok) {
+      setLoadError(categoriesRes.error);
+      return;
+    }
+
+    setMyActivities(activitiesRes.data);
+    setCategories(categoriesRes.data);
+    setLoadError('');
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId]);
 
   // formOpen / editing: the add and edit dialog. removing: the activity waiting for delete confirmation
   const [formOpen, setFormOpen] = useState(false);
@@ -32,7 +64,7 @@ export default function Activities() {
     const date = a.start.slice(0, 10);
 
     // The search looks in the notes and in the category name
-    const category = myCategories.find(c => c.id === a.categoryId);
+    const category = categories.find(c => c.id === a.categoryId);
     const text = search.toLowerCase();
 
     const matchesSearch =
@@ -59,15 +91,20 @@ export default function Activities() {
 
   const visible = filtered.slice(0, visibleCount);
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!removing) return;
 
-    const res = deleteActivity(removing.id);
+    const res = await deleteActivity(userId, removing.id);
 
-    if (!res.ok) return;
+    if (!res.ok) {
+      toast.show(res.error, 'error');
+      setRemoving(null);
+      return;
+    }
 
     toast.show('Activity deleted.');
     setRemoving(null);
+    await load();
   }
 
   // Table columns: header is the column title, render draws the cell
@@ -88,7 +125,7 @@ export default function Activities() {
       key: 'category',
       header: 'Category',
       render: row => {
-        const category = myCategories.find(
+        const category = categories.find(
           c => c.id === row.categoryId
         );
 
@@ -152,6 +189,8 @@ export default function Activities() {
           </Button>
         }
       />
+
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <Card title="Activity list">
         <div className="wq-g wq-activities-filters">
@@ -220,6 +259,8 @@ export default function Activities() {
       <ActivityFormModal
         open={formOpen}
         activity={editing}
+        categories={myCategories}
+        onSaved={load}
         onClose={() => {
           setFormOpen(false);
           setEditing(null);

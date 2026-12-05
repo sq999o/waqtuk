@@ -1,13 +1,14 @@
 // AdminDashboard: platform usage totals for a date range, with quick links. Owner: Dev 1.
 
 import { useEffect, useState } from 'react';
-import { Button, Card, Input, PageHeader, StatCard } from '../../components/ui';
-import { useData } from '../../context/DataContext';
+import { Alert, Button, Card, Input, PageHeader, StatCard } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
+import { getUsage } from '../../api/activity';
 import { TODAY, getPeriodRange } from '../../utils/time.js';
 import './AdminDashboard.css';
 
 export default function AdminDashboard() {
-  const { usageFor } = useData();
+  const { userId } = useAuth();
 
   const initialRange = getPeriodRange('week');
 
@@ -16,9 +17,35 @@ export default function AdminDashboard() {
   const [applied, setApplied] = useState(initialRange);
   const [error, setError] = useState('');
 
+  // usage: the answer of GET /api/admin/usage (null until it arrives)
+  const [usage, setUsage] = useState(null);
+  const [loadError, setLoadError] = useState('');
+
   useEffect(() => {
     document.title = 'Administration dashboard · Waqtuk';
   }, []);
+
+  // Load the usage of the applied range. `current` stops an old answer from replacing a newer one.
+  useEffect(() => {
+    let current = true;
+
+    getUsage(userId, applied.from, applied.to).then(res => {
+      if (!current) return;
+
+      if (!res.ok) {
+        setUsage(null);
+        setLoadError(res.error);
+        return;
+      }
+
+      setUsage(res.data);
+      setLoadError('');
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [userId, applied.from, applied.to]);
 
   function handleApply(event) {
     event.preventDefault();
@@ -60,16 +87,15 @@ export default function AdminDashboard() {
     setError('');
   }
 
-  const usage = usageFor(applied.from, applied.to);
+  const noActivity = usage ? Object.values(usage).every(n => n === 0) : false;
 
-  const noActivity = Object.values(usage).every(n => n === 0);
-
+  // While the answer has not arrived, the numbers show a dash
   const stats = [
-    { label: 'New students', value: usage.students },
-    { label: 'New mentors', value: usage.mentors },
-    { label: 'Activities', value: usage.activities },
-    { label: 'Sharing requests', value: usage.requests },
-    { label: 'Reports', value: usage.reports }
+    { label: 'New students', value: usage ? usage.students : '—' },
+    { label: 'New mentors', value: usage ? usage.mentors : '—' },
+    { label: 'Activities', value: usage ? usage.activities : '—' },
+    { label: 'Sharing requests', value: usage ? usage.requests : '—' },
+    { label: 'Reports', value: usage ? usage.reports : '—' }
   ];
 
   return (
@@ -105,6 +131,8 @@ export default function AdminDashboard() {
           </Button>
         </form>
       </Card>
+
+      {loadError && <Alert tone="danger">{loadError}</Alert>}
 
       <div className="wq-g wq-admin-dashboard-stats">
         {stats.map(stat => (
