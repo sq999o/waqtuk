@@ -169,13 +169,18 @@ Errors: the same as cancel (400 when the request is not accepted).
 Every request addressed to the mentor, oldest first, each with the student's id and the name mentors see.
 The student's real name, email and password are never sent.
 
+A pending or accepted request also has `goals`: the goals it shares, each with its category name, week,
+target and direction (no progress and no activities), so the mentor knows what he is accepting. Any other
+request has `"goals": []`.
+
 Request: `GET /api/mentor/requests` with `X-User-Id: m1`
 
 Success `200` (shortened):
 
     [
-      { "id": "r1", "studentId": "s1", "mentorId": "m1", "from": "2026-11-02", "to": "2026-11-08", "scope": ["summary", "reports"], "goalIds": ["g1"], "status": "accepted", "decidedOn": "", "student": { "id": "s1", "mentorName": "Student A" } },
-      { "id": "r3", "studentId": "s2", "mentorId": "m1", "from": "2026-10-26", "to": "2026-11-01", "scope": ["summary", "reports"], "goalIds": ["g7", "g8"], "status": "accepted", "decidedOn": "2026-10-28", "student": { "id": "s2", "mentorName": "Student B" } },
+      { "id": "r1", "studentId": "s1", "mentorId": "m1", "from": "2026-11-02", "to": "2026-11-08", "scope": ["summary", "reports"], "goalIds": ["g1"], "status": "accepted", "decidedOn": "", "student": { "id": "s1", "mentorName": "Student A" }, "goals": [{ "id": "g1", "categoryId": "cat-study", "categoryName": "Study", "weekStart": "2026-11-02", "targetMinutes": 600, "direction": "atLeast" }] },
+      ...
+      { "id": "r5", "studentId": "s5", "mentorId": "m1", "from": "2026-11-02", "to": "2026-11-08", "scope": ["reports"], "goalIds": [], "status": "declined", "decidedOn": "2026-10-24", "student": { "id": "s5", "mentorName": "Student E" }, "goals": [] },
       ...
     ]
 
