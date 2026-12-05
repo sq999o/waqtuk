@@ -1,8 +1,9 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Input, Modal, Select, Textarea } from '../../../components/ui';
-import { useData } from '../../../context/DataContext';
+import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
+import { createActivity, updateActivity } from '../../../api/activity';
 import { TODAY } from '../../../utils/time.js';
 import { MESSAGES } from '../../../utils/validators';
 import './ActivityFormModal.css';
@@ -38,17 +39,22 @@ function emptyForm(defaultDate) {
   };
 }
 
+// categories: the categories the student can choose from. onSaved: called after the server saved the
+// activity, so the page can load its data again.
 export default function ActivityFormModal({
   open,
   onClose,
+  onSaved,
+  categories = [],
   activity = null,
   defaultDate = TODAY
 }) {
-  const { myCategories = [], addActivity, updateActivity } = useData();
+  const { userId } = useAuth();
   const toast = useToast();
 
   const [form, setForm] = useState(emptyForm(defaultDate));
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -80,8 +86,10 @@ export default function ActivityFormModal({
     setError('');
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+
+    if (saving) return;
 
     const payload = {
       categoryId: form.categoryId,
@@ -90,9 +98,13 @@ export default function ActivityFormModal({
       notes: form.notes
     };
 
+    setSaving(true);
+
     const res = activity
-      ? updateActivity(activity.id, payload)
-      : addActivity(payload);
+      ? await updateActivity(userId, activity.id, payload)
+      : await createActivity(userId, payload);
+
+    setSaving(false);
 
     if (!res.ok) {
       setError(res.error);
@@ -100,6 +112,9 @@ export default function ActivityFormModal({
     }
 
     toast.show('Activity saved.');
+
+    if (onSaved) onSaved();
+
     onClose();
   }
 
@@ -141,7 +156,7 @@ export default function ActivityFormModal({
           label="Category *"
           name="categoryId"
           placeholder="Select category"
-          options={myCategories.map(c => ({
+          options={categories.map(c => ({
             value: c.id,
             label: c.name
           }))}
