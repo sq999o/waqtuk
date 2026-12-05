@@ -3,8 +3,11 @@
 Edit only this file. The team leader copies the four files into the "Phase 5 - Back-End" section of AI_USAGE.md at submission time.
 Never write a connection string, key or .env line here or in any AI tool: write [REDACTED].
 
-- **AI tools used (name and version, or "none"):**
-- **What I used them for (design, code, tests, docs, debugging):**
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic Claude) as a coaching and coding assistant, in the same session as Phase 4 (the model name is in the session export, row C03 of the AI declaration). Claude in the claude.ai web chat (Project "SWE363") wrote the Phase 5 shared agreements, the code guide and the starter kit documents that I followed (declared in the AI declaration, rows C02 and A05 onward).
+- **What I used them for (design, code, tests, docs, debugging):** coaching one file at a time with TODO templates; reviewing my code and finding bugs (real-date check, query dates, report range); testing the routes with a stand-in for MongoDB and the pages in a browser; writing the API document, the test requests, the front-end API file and the page wiring; Git help.
 - **Files where AI helped (paths):**
-- **What I checked or changed myself:**
-- **I can explain every line I committed:** yes / no
+  - Written by me, then reviewed and corrected with AI: `server/validators/activity.js` (AI added the real-date checks `isRealDate` and `isRealDateTime` and the `validateDates` function), `server/routes/activity.js` (AI suggested the `from` and `to` check in `GET /api/activities`; I wrote the dashboard, reports and usage routes), `server/http/activity.http` (I wrote the first requests, AI added the missing error requests and the `EXPECTED` lines).
+  - Written by AI in full: `docs/api-activity.md`, `src/api/activity.js`, and the wiring of `src/pages/student/Activities.jsx`, `src/pages/student/Calendar.jsx`, `src/pages/student/Dashboard.jsx`, `src/pages/student/Reports.jsx`, `src/pages/student/activities/ActivityFormModal.jsx` and `src/pages/admin/AdminDashboard.jsx` (Phase 4 markup and CSS kept; `useData()` replaced by requests to the API).
+  - Commits that contain AI help carry the line `AI-assisted: Claude`.
+- **What I checked or changed myself:** I ran `npm run seed` and `npm start` on a real MongoDB and ran every request of `activity.http` against it; I compared each answer with its `EXPECTED` line. After the page wiring I downloaded the files and tested every page myself in the browser against the real MongoDB: Activities, Calendar, Dashboard, Reports and the Administration dashboard (adding, editing and deleting activities, the filters, the date ranges and the error messages).
+- **I can explain every line I committed:** yes. I read and studied the code before I used it, including the files that the AI wrote, and I can explain it.
