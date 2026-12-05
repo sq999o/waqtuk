@@ -71,3 +71,54 @@ export async function listWeekGoals(userId, weekStart) {
 
   return res.ok ? { ok: true, data: res.data.goals } : res;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Mentor requests
+// ---------------------------------------------------------------------------------------------
+
+// Every request addressed to the mentor, each with student: { id, mentorName } and the goals of
+// a pending or accepted request. The accepted ones are the mentor's shared students.
+export function listMentorRequests(userId) {
+  return apiGet("/mentor/requests", userId);
+}
+
+export function acceptRequest(userId, id) {
+  return apiPut("/mentor/requests/" + encodeURIComponent(id) + "/accept", userId);
+}
+
+export function declineRequest(userId, id) {
+  return apiPut("/mentor/requests/" + encodeURIComponent(id) + "/decline", userId);
+}
+
+export function endSharing(userId, id) {
+  return apiPut("/mentor/requests/" + encodeURIComponent(id) + "/end", userId);
+}
+
+// Published announcements for mentors, newest first. Mentor home only reads them: like the goals
+// above, this uses the agreed GET /api/announcements URL (contract section 4.2) through the kit's
+// helper, without importing Dev 2's file.
+export function listAnnouncements(userId) {
+  return apiGet("/announcements", userId);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Admin user management
+// ---------------------------------------------------------------------------------------------
+
+// filters = { search, role, status }; "all" or empty values are left out.
+export function listUsersForAdmin(userId, filters) {
+  const query = Object.entries(filters || {})
+    .filter(([, value]) => value && value !== "all")
+    .map(([key, value]) => key + "=" + encodeURIComponent(value))
+    .join("&");
+
+  return apiGet("/admin/users" + (query ? "?" + query : ""), userId);
+}
+
+export function updateUser(userId, id, changes) {
+  return apiPut("/admin/users/" + encodeURIComponent(id), userId, changes);
+}
+
+export function setUserStatus(userId, id, status, reason) {
+  return apiPut("/admin/users/" + encodeURIComponent(id) + "/status", userId, { status: status, reason: reason });
+}
