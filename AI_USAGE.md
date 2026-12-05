@@ -39,6 +39,145 @@
 
 **Evidence:** the full session export is `conversations/C03-Hammad-Claude-Code-Session-1.pdf` (and `.md`, and the raw `.jsonl`) in the team evidence ZIP. Artifacts: `A10` (review patch), `A11` (header script), `A12` (generated sample data). Images in the session are not visible in the PDF/Markdown; they are kept in the raw `.jsonl`. The export ends at the time it was made.
 
-### Other team members
 
-Each teammate must add their own actual tools, affected files, and evidence references. This section makes no declaration on their behalf. The supplied `Waqtuk_Design_Instructions.pdf` states that Claude assisted the design; the member responsible must disclose that use and provide the complete conversation. Do not attribute it to Saeed without confirmation.
+### Abdallah Al-Mogbel — 202340310 — Dev 3
+
+**Tool:** OpenAI ChatGPT (GPT-6), used through the ChatGPT web interface during Phase 4 development in November 2026. ChatGPT generated code primarily as text, which I manually copied into the repository. I also used ChatGPT for debugging, code revisions, implementation explanations, testing guidance and Git workflows.
+
+**Purposes:** Interpreting project requirements and integration contracts; generating and revising Dev 3 components, layouts, utilities, actions, selectors, seed data and pages; debugging implementation and integration errors; reviewing validation, sharing permissions and student privacy; checking design compliance; preparing testing procedures, Git commands, pull request descriptions and AI usage documentation.
+
+**Affected files/areas:**
+
+- Shared UI components and CSS: `src/components/ui/Modal.*`, `ConfirmDialog.*`, `SegmentedControl.*` and `Table.*`.
+- Application layouts and CSS: `src/layouts/AppShell.*` and `Topbar.*`.
+- Goal utilities and validation: `src/utils/goals.js` and `src/utils/validators/goal.js`.
+- Seed data: `src/data/goals.json`, `feedback.json` and `reports.json`.
+- Context actions and selectors: `src/context/actions/goals.js`, `feedback.js` and `src/context/selectors/goals.js`.
+- Student pages and forms: `src/pages/student/Goals.*`, `Feedback.*`, `goals/GoalFormModal.*` and `feedback/ReportDialog.*`.
+- Mentor pages and CSS: `src/pages/mentor/MentorStudent.*` and `MentorGoal.*`.
+- Administrator page and CSS: `src/pages/admin/AdminReports.*`.
+- Development and integration assistance: troubleshooting the `ReportDialog` export error, restoring the `decideReport` action contract, correcting breadcrumbs and accessibility issues, reviewing design states, preparing temporary testing scripts, reviewing security concerns and providing Git/PR instructions.
+
+**Independent modifications:** After integrating the AI-assisted implementation, I independently rewrote `src/layouts/AppShell.jsx` and `src/layouts/AppShell.css` to implement desktop sidebar collapsing. On screens wider than 820px, the menu button now collapses the sidebar and expands the content area. Clicking it again restores the sidebar with a 200ms animation. I also removed two rules from `src/layouts/Topbar.css` that controlled the menu button's desktop and mobile visibility. I implemented and tested these modifications myself in a real browser.
+
+**Verification:** I used `npm run build` and `npm run check:contracts` during development. ChatGPT provided testing procedures for goal management, mentor feedback, content reporting, administrator moderation, sharing permissions, weekly reports, light/dark mode, 390px mobile responsiveness and keyboard accessibility. I reviewed and integrated the generated code, investigated build errors and tested my independent desktop sidebar changes in a real browser. The testing procedures provided by ChatGPT are not claimed as completed automated tests.
+
+**Evidence:** The ChatGPT development conversation is linked here: [ChatGPT conversation](INSERT_CONVERSATION_URL). A PDF export of the conversation is included as `conversations/C04-Abdallah-ChatGPT-Waqtuk-Conversation.pdf`. The AI-assisted code before my independent modifications is provided in `artifacts/A13-Dev3-AI-Assisted-Baseline.zip`. The code was originally generated as text in ChatGPT and manually integrated into the repository.
+
+### Fahad Altuwayjiri — 202370250 — Dev 2
+
+**Tool:** Claude Code (Claude Opus 5.5), in the Claude desktop app on my laptop, in one session from 8 to 14 November 2026. I didn't use any other AI tool or autocomplete in this phase.
+
+**How we worked:** most of the work was shared between us. I wrote some parts myself, Claude Code wrote or helped me with others, and I went through every piece before committing it. I can explain all of it.
+
+**Purposes:** going through the work split, the design notes and the prototype pages with me; writing, or helping me write, my components, my category and announcement logic, the sidebar and my pages; running the build and contract checks and trying the pages in a local browser; explaining each piece; drafting commit messages and PR descriptions for me to look over; and helping me prepare this section and my part of the declaration.
+
+**Affected files:**
+
+- Data and logic: `src/utils/validators/category.js`, `src/data/categories.json`, `src/data/announcements.json`, `src/context/actions/categories.js`, `src/context/actions/announcements.js` and `src/context/selectors/catalog.js`.
+- UI components and CSS: `src/components/ui/Button.*`, `Input.*`, `Select.*`, `Textarea.*`, `Checkbox.*`, `Radio.*`, `Icon.*`, `Card.*`, `Alert.*` and `PageHeader.*`.
+- Layout: `src/layouts/Sidebar.*`, `src/layouts/navConfig.js` and `src/layouts/AuthLayout.*`.
+- Pages and CSS: `src/pages/student/Categories.*`, `src/pages/admin/AdminCategories.*`, `src/pages/admin/AdminAnnouncements.*`, `src/pages/mentor/MentorAnnouncements.*`, `src/pages/student/Profile.*`, `src/pages/student/profile/ProfileCard.*`, `src/pages/mentor/MentorProfile.*` and `src/pages/dev/ComponentsPreview.*`.
+- Documentation: my section of this file.
+
+**My own work:** commit `7af8cc3` (data persistence and `makeId` in `src/context/DataContext.jsx` and `src/utils/ids.js`, 9 November) is mine with no AI help, so it has no `Assisted-by` line and those two files aren't listed above. My other 14 commits, from `8a976ee` to `ebd1a04` (PRs #17 to #37), had AI help, and each one ends with `Assisted-by: Claude Code (Claude Opus 5.5)`.
+
+**Verification:** `npm run check:contracts` and `npm run build` passed for each piece, and each page was tried in a local browser (light mode, dark mode in places, and phone width) before its PR was merged.
+
+**Evidence:** the full session is `conversations/C05-Fahad-Claude-Code-Session-1.raw.jsonl` in the team evidence ZIP, with a text export as `.md` and `.pdf` (images only in the `.jsonl`; only my email address is redacted; the export ends at the time it was made). Artifacts `A14` to `A27` in `artifacts/fahad-altuwayjiri/` are the 14 commits above as patches.
+
+## Phase 5 – Back-End
+
+Each developer's own record is in `ai-usage/`; the four are put together here as they are.
+
+### Dev 1: Hammad Albalawi (activities and reports)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic Claude) as a coaching and coding assistant, in the same session as Phase 4 (the model name is in the session export, row C02 of the Phase 5 AI declaration). Claude in the claude.ai web chat (Project "SWE363") wrote the Phase 5 shared agreements, the code guide and the starter kit documents that I followed (declared in the Phase 5 AI declaration, rows C03 and A09).
+- **What I used them for (design, code, tests, docs, debugging):** coaching one file at a time with TODO templates; reviewing my code and finding bugs (real-date check, query dates, report range); testing the routes with a stand-in for MongoDB and the pages in a browser; writing the API document, the test requests, the front-end API file and the page wiring; Git help.
+- **Files where AI helped (paths):**
+  - Written by me, then reviewed and corrected with AI: `server/validators/activity.js` (AI added the real-date checks `isRealDate` and `isRealDateTime` and the `validateDates` function), `server/routes/activity.js` (AI suggested the `from` and `to` check in `GET /api/activities`; I wrote the dashboard, reports and usage routes), `server/http/activity.http` (I wrote the first requests, AI added the missing error requests and the `EXPECTED` lines).
+  - Written by AI in full: `docs/api-activity.md`, `src/api/activity.js`, and the wiring of `src/pages/student/Activities.jsx`, `src/pages/student/Calendar.jsx`, `src/pages/student/Dashboard.jsx`, `src/pages/student/Reports.jsx`, `src/pages/student/activities/ActivityFormModal.jsx` and `src/pages/admin/AdminDashboard.jsx` (Phase 4 markup and CSS kept; `useData()` replaced by requests to the API).
+  - Commits that contain AI help carry the line `AI-assisted: Claude`.
+- **What I checked or changed myself:** I ran `npm run seed` and `npm start` on a real MongoDB and ran every request of `activity.http` against it; I compared each answer with its `EXPECTED` line. After the page wiring I downloaded the files and tested every page myself in the browser against the real MongoDB: Activities, Calendar, Dashboard, Reports and the Administration dashboard (adding, editing and deleting activities, the filters, the date ranges and the error messages).
+- **I can explain every line I committed:** yes. I read and studied the code before I used it, including the files that the AI wrote, and I can explain it.
+
+### Dev 2: Fahad Altuwayjiri (categories, announcements and profile)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Claude Opus 5.5), in the Claude desktop app on my laptop, in the same session I used for Phase 4. No other AI tool or autocomplete.
+- **What I used them for (design, code, tests, docs, debugging):**
+  - going through the Phase 5 work split, the code guide and the starter kit with me, and planning my slice step by step
+  - Day 0 setup: installing MongoDB locally (with my approval), seeding and starting the server
+  - writing my validator, my 17 routes, the REST Client file, the API document and the front-end API file, and wiring my six pages
+  - testing: scripts against a freshly seeded database for every endpoint and error, a runner that checks my `.http` file from top to bottom, and browser tests of my pages with the API running
+  - debugging: it found that the kit's seed stores categories in a random order (reported to the team leader) and sorted my lists by `_id` to keep seed order
+  - drafting commit messages, PR descriptions and this file for me to look over
+- **Files where AI helped (paths):**
+  - `server/validators/category.js`
+  - `server/routes/catalog.js`
+  - `server/http/catalog.http`
+  - `docs/api-catalog.md`
+  - `src/api/catalog.js`
+  - `src/pages/student/Categories.jsx`, `src/pages/admin/AdminCategories.jsx`, `src/pages/admin/AdminAnnouncements.jsx`, `src/pages/mentor/MentorAnnouncements.jsx`, `src/pages/student/Profile.jsx`, `src/pages/student/profile/ProfileCard.jsx` (MentorProfile uses ProfileCard)
+  - this file
+  - The starter kit files (commit `a47609b`) were added unchanged from the team leader's kit; the AI did not write them.
+- **What I checked or changed myself:**
+  - I decided the order of work, reviewed every piece before committing it, and made every commit and push from my own account (one branch and one pull request per step, each under 400 changed lines).
+  - I checked that the error texts are the same as my Phase 4 validator, so the pages show `res.error` unchanged.
+  - I checked the "done when" points of my task sheet: Reading of s1 shows 4 activities and 1 goal and moves them on delete, duplicate and empty names return the exact texts, publish and unpublish change what a student and a mentor see, and a used email is rejected.
+  - Every step passed `npm test`, `npm run build` and `npm run check:contracts`, and `catalog.http` runs top to bottom on a fresh seed (68 of 68).
+  - Commits with AI help end with `Assisted-by: Claude Code (Claude Opus 5.5)`.
+- **I can explain every line I committed:** yes
+
+### Dev 3: Abdallah Al-Mogbel (goals, feedback and moderation)
+
+- **AI tools used (name and version, or "none"):**
+  - OpenAI ChatGPT (GPT-6 family, including GPT-6.2), used through the ChatGPT web interface during Phase 5 development in November and December 2026. The exact model version of the first conversation is unconfirmed. ChatGPT generated code primarily as text, which I manually integrated into the repository.
+
+- **What I used them for (design, code, tests, docs, debugging):**
+  - Understanding the Phase 5 requirements, API contracts, database models, shared helpers and Dev 3 responsibilities.
+  - Providing guidance for setting up the backend, MongoDB and Git branch.
+  - Generating and revising server-side validators for goals, feedback, reports, moderation decisions and shared date ranges.
+  - Identifying and preserving existing Phase 4 error messages and proposing messages for new validation cases.
+  - Generating all 11 REST API endpoints assigned to Dev 3.
+  - Generating REST Client requests for successful operations, validation errors, authentication, ownership, sharing permissions and moderation.
+  - Writing API documentation, including request and response examples, status codes and error messages.
+  - Generating frontend API functions using the starter kit's HTTP helper.
+  - Connecting the Goals, Feedback, MentorGoal, MentorStudent and AdminReports pages and their related dialogs to the backend.
+  - Reviewing integration requirements, identifying limitations and providing testing guidance.
+  - Providing Git commands, commit messages and troubleshooting Git errors.
+  - Preparing this AI usage declaration based on both Phase 5 development conversations.
+
+- **Files where AI helped (paths):**
+  - Backend validation: `server/validators/goal.js`.
+  - Backend routes: `server/routes/goals.js`.
+  - API testing: `server/http/goals.http`.
+  - API documentation: `docs/api-goals.md`.
+  - Frontend API functions: `src/api/goals.js`.
+  - Student pages and forms: `src/pages/student/Goals.jsx`, `src/pages/student/goals/GoalFormModal.jsx`, `src/pages/student/Feedback.jsx` and `src/pages/student/feedback/ReportDialog.jsx`.
+  - Mentor pages: `src/pages/mentor/MentorGoal.jsx` and `src/pages/mentor/MentorStudent.jsx`.
+  - Administrator page: `src/pages/admin/AdminReports.jsx`.
+  - AI usage documentation: `ai-usage/phase5-dev3.md`.
+
+- **What I checked or changed myself:**
+  - I specified the requirements, validation rules, validation order, ownership restrictions, response formats and error messages for each implementation task.
+  - I instructed ChatGPT to follow the Phase 5 work split, code guide and dependencies document and to use the concepts covered in zyBooks chapters 6 and 7.
+  - I required the original Phase 4 error messages to remain unchanged and requested appropriate replacements for validation messages that were missing.
+  - I manually integrated the AI-generated code into the repository.
+  - I limited the implementation to my assigned files and required the frozen starter kit, AuthContext, DataContext and other developers' files to remain unchanged.
+  - I required the frontend integration to preserve the existing Phase 4 markup and CSS, display server error messages unchanged and reload data after successful operations.
+  - I tested the application locally using MongoDB and the backend server. From the repository root, I used `cd server`, `npm run seed`, `npm test` and `npm start`. I started the React frontend separately using `npm run dev` from the repository root.
+  - I tested the API endpoints and connected frontend pages in the locally hosted environment.
+  - ChatGPT also provided validation checks, tests using stubbed dependencies and testing procedures during development. These were separate from my live local testing.
+  - I requested separate Git commits for implementation tasks and AI attribution in commit messages containing AI-assisted code.
+
+- **I can explain every line I committed:** yes
+
+- **Evidence:** Both Phase 5 ChatGPT development conversations are included in my individual AI evidence submission. The conversations document the prompts, generated code, revisions, implementation explanations and testing guidance. The AI-generated code was primarily provided as text and manually integrated into the repository.
+
+### Dev 4: Saeed Ibrahim Alorayj (accounts and sharing)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic), one cloud session started on 4 December 2026. It is separate from the ChatGPT/Codex conversation I used in Phase 4.
+- **What I used them for (design, code, tests, docs, debugging):** reading the team's Phase 5 work split, code guide and dependencies against the repository; drafting the accounts validator and routes from my Phase 4 rules and messages; writing the REST Client requests; drafting the API document; writing `src/api/accounts.js` and connecting my six pages (Login, Sharing, MentorHome, MentorRequests, MentorStudents, AdminUsers) to the API, including the server check of the saved session; updating my Phase 4 check scripts for pages that now load from the server; testing every request and the pages in a browser (Playwright) against a temporary in-memory stand-in for the database, because the tool's environment could not run MongoDB. The stand-in and browser test scripts were not committed.
+- **Files where AI helped (paths):** `server/validators/account.js`, `server/routes/accounts.js`, `server/http/accounts.http`, `docs/api-accounts.md`, `src/api/accounts.js`, `src/context/AuthContext.jsx`, `src/App.jsx`, `src/routes.jsx`, `src/dev/DevelopmentTools.jsx`, `src/pages/auth/LoginPage.jsx`, `src/pages/student/Sharing.jsx`, `src/pages/mentor/MentorHome.jsx`, `src/pages/mentor/MentorRequests.jsx`, `src/pages/mentor/MentorStudents.jsx`, `src/pages/mentor/useMentorRequests.js`, `src/pages/admin/AdminUsers.jsx`, `scripts/check-sharing-page.mjs`, `scripts/check-mentor-pages.mjs`, `scripts/check-admin-users.mjs`, this file.
+- **What I checked or changed myself:** I ran MongoDB and the server on my Windows computer, seeded the database, sent the 64 requests of `server/http/accounts.http` myself from top to bottom, and reviewed the results: every status matched its title, and the last request showed that suspending Mentor A changed r3 to `revoked`. With the same setup and `npm run dev`, I tested the Login and Sharing pages in the browser: login errors, student login, sending a request to Mentor C, the duplicate error, cancel and revoke, and a newly registered account; cancel and revoke stayed after a page reload. I then tested the mentor and admin pages the same way: as a mentor I accepted a student's request, declined a request and ended a sharing, and the changes stayed after a page reload; as an administrator I checked the role, status and search filters, edited an account, saw the duplicate email rejected, and suspended and reactivated an account.
+- **I can explain every line I committed:** yes
