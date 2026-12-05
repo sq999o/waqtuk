@@ -1,5 +1,7 @@
-// Dev 4: DataContext owns users; AuthContext owns only the session identity.
-import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
+// Dev 4: the session holds only the signed-in identity ({ userId, role }); the server owns users.
+import { createContext, useContext, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { checkSession } from '../api/accounts';
 import { SESSION_KEY, EMPTY_SESSION, parseSession, sessionForUser, sameSession } from './authSession';
 export { homeForRole } from './authSession';
 
@@ -11,6 +13,8 @@ function readSession() {
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(readSession);
+  // The user id the server has confirmed in this visit (null until the first check answers).
+  const [checkedId, setCheckedId] = useState(null);
   useEffect(() => {
     try {
       if (session.userId && session.role) {
@@ -21,26 +25,45 @@ export function AuthProvider({ children }) {
     } catch { /* Blocked/full storage: keep the current in-memory session. */ }
   }, [session]);
 
-  function signIn(userId) {
-    // Call after a successful login/register action. Resolve the role from live data.
-    if (typeof userId !== 'string' || !userId.trim()) return;
-    setSession({ userId, role: null });
+  // Call with the user returned by POST /api/auth/login or /register. The server has just
+  // confirmed this user, so no extra check is needed.
+  function signIn(user) {
+    const next = sessionForUser(user?.id, { status: 'active', ...user });
+    setSession(next);
+    setCheckedId(next.userId);
   }
-  function signOut() { setSession(EMPTY_SESSION); }
-  return <AuthContext.Provider value={{ session, setSession, signIn, signOut }}>
-    {children}
-  </AuthContext.Provider>;
+  function signOut() { setSession(EMPTY_SESSION); setCheckedId(null); }
+  const value = { session, setSession, checkedId, setCheckedId, signIn, signOut };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// App supplies currentUser from useData(); DataContext's public API stays unchanged.
-// Wait for reconciliation before showing a page or running its effects.
-export function AuthSessionBoundary({ currentUser, children }) {
-  const { session, setSession } = useContext(AuthContext);
-  const next = sessionForUser(session.userId, currentUser);
-  const ready = sameSession(session, next);
-  useLayoutEffect(() => {
-    if (!ready) setSession(next);
-  }, [ready, next.userId, next.role, setSession]);
+// Checks the saved session with the server when the app opens and again on every page change,
+// so a suspended or deleted account is signed out (the server answers 403 or 401).
+// Pages wait for the first answer, as in Phase 4. If the server cannot be reached, the saved
+// session is kept and each page shows "Cannot reach the server." from its own requests.
+export function AuthSessionBoundary({ children }) {
+  const { session, setSession, checkedId, setCheckedId } = useContext(AuthContext);
+  const { pathname } = useLocation();
+  const userId = session.userId;
+  useEffect(() => {
+    if (!userId) return undefined;
+    let current = true;
+    checkSession(userId).then(res => {
+      if (!current) return;
+      if (res.ok) {
+        const next = sessionForUser(userId, { ...res.data, status: 'active' });
+        setSession(saved => (sameSession(saved, next) ? saved : next));
+        setCheckedId(next.userId);
+      } else if (res.status === 401 || res.status === 403) {
+        setSession(EMPTY_SESSION);
+        setCheckedId(null);
+      } else {
+        setCheckedId(userId);
+      }
+    });
+    return () => { current = false; };
+  }, [userId, pathname, setSession, setCheckedId]);
+  const ready = !userId || checkedId === userId;
   return ready ? children : null;
 }
 

@@ -1,8 +1,7 @@
 import AppRoutes from './routes';
 import { AuthSessionBoundary } from './context/AuthContext';
-import { useData } from './context/DataContext';
 
+// The session is checked with the server (Phase 5), not against the browser's demo data.
 export default function App() {
-  const { currentUser } = useData();
-  return <AuthSessionBoundary currentUser={currentUser}><AppRoutes /></AuthSessionBoundary>;
+  return <AuthSessionBoundary><AppRoutes /></AuthSessionBoundary>;
 }

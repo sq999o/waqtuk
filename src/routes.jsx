@@ -2,7 +2,6 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { useAuth, homeForRole } from './context/AuthContext';
-import { useData } from './context/DataContext';
 import AppShell from './layouts/AppShell';
 import AuthLayout from './layouts/AuthLayout';
 import LoginPage from './pages/auth/LoginPage';
@@ -29,17 +28,17 @@ import AdminReports from './pages/admin/AdminReports';
 import AdminAnnouncements from './pages/admin/AdminAnnouncements';
 const DevelopmentTools = import.meta.env.DEV ? lazy(() => import('./dev/DevelopmentTools')) : null;
 const ComponentsPreview = import.meta.env.DEV ? lazy(() => import('./pages/dev/ComponentsPreview')) : null;
+// The session's role was confirmed by the server (AuthSessionBoundary), so the guards read it
+// from useAuth() and work for accounts that exist only in the database.
 function ActiveSession({ role, children }) {
   const auth = useAuth();
-  const { currentUser } = useData();
-  if (!auth.isAuthenticated || !currentUser || currentUser.status !== 'active') return <Navigate to="/" replace />;
-  if (currentUser.role !== role) return <Navigate to={homeForRole(currentUser.role)} replace />;
+  if (!auth.isAuthenticated) return <Navigate to="/" replace />;
+  if (auth.role !== role) return <Navigate to={homeForRole(auth.role)} replace />;
   return children ?? <Outlet />;
 }
 function LoginRoute() {
-  const { isAuthenticated } = useAuth();
-  const { currentUser } = useData();
-  if (isAuthenticated && currentUser?.status === 'active') return <Navigate to={homeForRole(currentUser.role)} replace />;
+  const auth = useAuth();
+  if (auth.isAuthenticated) return <Navigate to={homeForRole(auth.role)} replace />;
   return <LoginPage />;
 }
 export default function AppRoutes() {

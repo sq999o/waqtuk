@@ -58,14 +58,14 @@ try {
   const { AuthProvider } = await server.ssrLoadModule('/src/context/AuthContext.jsx');
   const { DataProvider } = await server.ssrLoadModule('/src/context/DataContext.jsx');
   const { ToastProvider } = await server.ssrLoadModule('/src/context/ToastContext.jsx');
+  const { ThemeProvider } = await server.ssrLoadModule('/src/context/ThemeContext.jsx');
   const { default: Sharing } = await server.ssrLoadModule('/src/pages/student/Sharing.jsx');
-  const html = renderToStaticMarkup(h(MemoryRouter, null, h(ToastProvider, null, h(AuthProvider, null, h(DataProvider, null, h(Sharing))))));
-  test('sharing page renders real mentor choices, current-week goals and exact prototype text', () => {
-    for (const text of ['New sharing request', 'Existing access', 'Private notes always stay hidden from mentors.', 'Review Scope', 'Send Request', 'Cancel Pending Request', 'Revoke Access', 'Changing the scope replaces all current access with a new pending request.']) assert.ok(html.includes(text), text);
-    for (const id of ['m1', 'm2', 'm3']) assert.ok(html.includes(`value="${id}"`));
-    for (const id of ['g1', 'g2', 'g3', 'g4']) assert.ok(html.includes(`name="${id}"`));
-    assert.ok(!html.includes('name="g5"'));
-    assert.ok(html.indexOf('data-request-id="r2"') < html.indexOf('data-request-id="r1"'));
+  const html = renderToStaticMarkup(h(MemoryRouter, null, h(ThemeProvider, null, h(ToastProvider, null, h(AuthProvider, null, h(DataProvider, null, h(Sharing)))))));
+  // Phase 5: requests, mentors and goals come from the API after the first render (useEffect),
+  // so the first render shows the exact prototype text and loading states, never browser data.
+  test('sharing page renders the exact prototype text and waits for the server data', () => {
+    for (const text of ['New sharing request', 'Existing access', 'Private notes always stay hidden from mentors.', 'Review Scope', 'Send Request', 'Changing the scope replaces all current access with a new pending request.', 'Loading requests...', 'Loading goals...']) assert.ok(html.includes(text), text);
+    assert.ok(!html.includes('data-request-id=')); assert.ok(!html.includes('value="m1"'));
     assert.ok(!html.includes('Password1')); assert.deepEqual(errors, []);
   });
   console.log(`PASS: all ${passed} sharing page and seed test groups; live references, consent and page rendering.`);

@@ -17,7 +17,7 @@ export default function DevelopmentTools() {
   function preview(nextRole) {
     const user = users.find(item => item.role === nextRole && item.status === 'active');
     if (!user) return;
-    signIn(user.id);
+    signIn(user);
     navigate(homeForRole(nextRole));
   }
   return <aside aria-label="Development tools">
