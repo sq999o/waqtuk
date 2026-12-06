@@ -104,7 +104,7 @@ To use Atlas: copy `server/.env.example` to `server/.env`, put your own connecti
 
 ## How requests are authenticated
 
-`POST /api/auth/login` returns the user. The front-end sends the user's id in the header `X-User-Id` on every other request. This follows the course material and is not production security: passwords are stored as plain text in the mock data and anyone who knows an id can send it. A real deployment would add hashed passwords and signed tokens.
+`POST /api/auth/login` returns the user. The front-end sends the user's id in the header `X-User-Id` on every other request. Passwords are stored only as salted scrypt hashes (`server/shared/password.js`; details in `docs/api-accounts.md`, section "Passwords"). The id header follows the course material and is not production security: anyone who knows an id can send it. A real deployment would add signed tokens.
 
 ## Scripts
 
@@ -116,7 +116,8 @@ To use Atlas: copy `server/.env.example` to `server/.env`, put your own connecti
 | root | `npm run check:contracts` | checks the exports, routes, providers, data shapes and page rendering |
 | `server/` | `npm start` | starts the API |
 | `server/` | `npm run seed` | loads the seed data into MongoDB |
-| `server/` | `npm test` | unit tests of the shared helpers |
+| `server/` | `npm test` | unit tests of the shared helpers and of password hashing |
+| `server/` | `npm run hash-passwords` | one time, for a database seeded before passwords were hashed: replaces plain passwords with hashes |
 
 The `scripts/check-*.mjs` files hold the checks of single features (sharing, mentor pages, administrator users and others).
 

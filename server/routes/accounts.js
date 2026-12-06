@@ -1,5 +1,6 @@
 // routes/accounts.js - the accounts slice: sign-in, sharing requests and admin user management.
 // Owner: Dev 4. Every handler: sign-in and role (middleware), validate, database, answer.
+const crypto = require("crypto");
 const express = require("express");
 const User = require("../models/User");
 const Goal = require("../models/Goal");
@@ -16,6 +17,7 @@ const { makeId } = require("../shared/ids");
 const { TODAY } = require("../shared/time");
 const { clean, cleanAll } = require("../shared/clean");
 const { fail, failFromException } = require("../shared/http");
+const { isHashed, hashPassword, verifyPassword } = require("../shared/password");
 
 const router = express.Router();
 
@@ -53,7 +55,8 @@ router.post("/auth/register", async function (req, res) {
       // A student starts with his own name as the name mentors see; he can change it later.
       mentorName: role === "student" ? name : "",
       email: normalizeEmail(body.email),
-      password: body.password,
+      // Only the salted hash is stored (shared/password.js); the plain password is not kept.
+      password: await hashPassword(body.password),
       role: role,
       status: "active"
     });
@@ -65,6 +68,23 @@ router.post("/auth/register", async function (req, res) {
   }
 });
 
+// Checks the password against the stored salted hash.
+// A user saved before passwords were hashed (a database seeded with the older code) still has
+// the plain value: it is compared once in constant time and, if it matches, replaced by its hash
+// at once, so the next sign-in uses the hash. `npm run hash-passwords` converts all such users
+// in one step; after it (or after a new seed) no plain value is left and this branch never runs.
+async function passwordMatches(user, password) {
+  if (isHashed(user.password)) return verifyPassword(password, user.password);
+
+  const stored = Buffer.from(String(user.password));
+  const given = Buffer.from(String(password));
+  const same = stored.length === given.length && crypto.timingSafeEqual(stored, given);
+
+  if (same) await User.updateOne({ id: user.id }, { $set: { password: await hashPassword(password) } });
+
+  return same;
+}
+
 // Order of checks: missing fields (400), wrong email or password (401), suspended (403).
 // A wrong email and a wrong password give the same answer, so nobody can test which emails exist.
 router.post("/auth/login", async function (req, res) {
@@ -75,7 +95,7 @@ router.post("/auth/login", async function (req, res) {
 
     const user = await User.findOne({ email: normalizeEmail(req.body.email) });
 
-    if (user === null || user.password !== req.body.password) {
+    if (user === null || !(await passwordMatches(user, req.body.password))) {
       return fail(res, 401, messages.invalidCredentials);
     }
 

@@ -73,8 +73,8 @@ Success `201`:
 
 ### POST /api/auth/login
 
-Checks the email (any case, spaces ignored) and the password. The front-end keeps `user.id` and sends it
-as `X-User-Id` afterwards.
+Checks the email (any case, spaces ignored) and the password against the stored salted hash (see
+"Passwords" below). The front-end keeps `user.id` and sends it as `X-User-Id` afterwards.
 
 Body: `{ "email": "student@example.com", "password": "Password1" }`
 
@@ -285,9 +285,22 @@ The kit's `User` model has no field for the reason, so the server checks it but 
 
 ---
 
+## Passwords
+
+Passwords are never stored as plain text. `server/shared/password.js` hashes each password with scrypt
+(Node's own `crypto` module) and a new random 16-byte salt, and stores `scrypt$<salt>$<hash>`. Login
+hashes the given password with the stored salt and compares the two in constant time.
+
+- `POST /api/auth/register` stores only the hash.
+- The `User` model hashes a plain password on save, so `npm run seed` stores hashes while
+  `src/data/users.json` keeps the demo password `Password1` readable for the README.
+- A database seeded before this change still has plain values. `npm run hash-passwords` (in `server/`,
+  with the same `MONGODB_URI` as the seed) replaces them with hashes and changes nothing else. Until it
+  runs, a user with a plain value who signs in with the right password has it replaced by its hash.
+- `npm test` in `server/` checks the hashing, the verification and the model hook.
+
 ## Known limits
 
-Passwords are stored and compared as plain text, and the signed-in user is the id the browser sends in
-`X-User-Id`. This follows what the course chapters teach and is not production security; a real deployment
-would hash the passwords and use signed tokens. Every request in this document runs from `accounts.http`;
+The signed-in user is the id the browser sends in `X-User-Id`. This follows what the course chapters
+teach and is not production security; a real deployment would use signed tokens. Every request in this document runs from `accounts.http`;
 no Postman or cURL request was needed.

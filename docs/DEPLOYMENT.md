@@ -72,6 +72,15 @@ Run this on a development computer, never on the host. The seed script reads `sr
 3. Run `npm run seed`. The answer lists every collection, for example `Seeded users.json: 10 records` and `Seeded activities.json: 47 records`.
 4. Close the terminal window.
 
+## Password hashing on the live database
+
+Passwords are stored as salted hashes since the change that added `server/shared/password.js`. A database seeded before that change still holds plain passwords. Convert it once, the same way as the seed (on a development computer, `MONGODB_URI` set only in the terminal window):
+
+1. In the `server` folder: `npm run hash-passwords`.
+2. The answer is like `Hashed 10 of 10 passwords (0 were already hashed)`. Running it again prints `Hashed 0 of …`.
+
+Only the passwords change; activities, goals and the other data stay as they are. Logging in keeps working before and after this step. A new `npm run seed` also stores hashes.
+
 ## Update the live site
 
 1. Merge the pull request into `main`.
@@ -101,7 +110,7 @@ Run this on a development computer, never on the host. The seed script reads `sr
 
 - The free back-end sleeps when idle (see above). It is written in `docs/KNOWN_ISSUES.md` as well.
 - The Atlas Network Access list allows every address, because the free Render plan has no fixed address. A production deployment would use a fixed address or a private network.
-- Sign-in is by the id the browser sends (`X-User-Id`), and the demo passwords are plain text mock data. This follows the course material and is not production security (see the README).
+- Sign-in is by the id the browser sends (`X-User-Id`). This follows the course material and is not production security (see the README). Passwords are stored as salted hashes (see "Password hashing on the live database").
 - The two preview buttons of the login page (sign in as mentor or administrator without a password) are shown only in development (`npm run dev`). They are hidden in the build that runs on the live site.
 
 ## Local development

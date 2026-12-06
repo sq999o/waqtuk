@@ -8,7 +8,8 @@
     "start:env": "node --env-file=.env server.js",
     "dev": "nodemon server.js",
     "seed": "node seed/run.js",
-    "test": "node test/shared.test.js"
+    "test": "node test/shared.test.js && node test/password.test.js",
+    "hash-passwords": "node scripts/hash-passwords.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
