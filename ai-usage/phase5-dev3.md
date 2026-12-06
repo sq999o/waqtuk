@@ -40,7 +40,7 @@
   - ChatGPT also provided validation checks, tests using stubbed dependencies and testing procedures during development. These were separate from my live local testing.
   - I requested separate Git commits for implementation tasks and AI attribution in commit messages containing AI-assisted code.
 
-- **I can explain every line I committed:** 
+- **I can explain every line I committed:** Yes
 
 - **Evidence:** Both Phase 5 ChatGPT development conversations are included in my individual AI evidence submission. The conversations document the prompts, generated code, revisions, implementation explanations and testing guidance. The AI-generated code was primarily provided as text and manually integrated into the repository.
 Edit only this file. The team leader copies the four files into the "Phase 5 - Back-End" section of AI_USAGE.md at submission time.
