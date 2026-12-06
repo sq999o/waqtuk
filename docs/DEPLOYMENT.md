@@ -74,6 +74,8 @@ Run this on a development computer, never on the host. The seed script reads `sr
 
 ## Update the live site
 
+After a deploy that changes how passwords are stored, run the seed again (see "Load the seed data"): old users have plain-text passwords, which the new back-end rejects, so nobody can sign in until the seed has run.
+
 1. Merge the pull request into `main`.
 2. Open the service in Render, tab Deploys. If a new deploy did not start by itself, press Manual Deploy and then Deploy latest commit. (The back-end and the front-end are two services; deploy the one whose code changed.)
 3. When the deploy is Live, reload the site with Ctrl+F5.
@@ -101,7 +103,7 @@ Run this on a development computer, never on the host. The seed script reads `sr
 
 - The free back-end sleeps when idle (see above). It is written in `docs/KNOWN_ISSUES.md` as well.
 - The Atlas Network Access list allows every address, because the free Render plan has no fixed address. A production deployment would use a fixed address or a private network.
-- Sign-in is by the id the browser sends (`X-User-Id`), and the demo passwords are plain text mock data. This follows the course material and is not production security (see the README).
+- Passwords are stored as salted scrypt hashes (`server/shared/password.js`). The seed script hashes the demo password when it loads the users, so the readable `Password1` stays only in `src/data/users.json`. Sign-in is still by the id the browser sends (`X-User-Id`), which follows the course material and is not production security (see the README).
 - The two preview buttons of the login page (sign in as mentor or administrator without a password) are shown only in development (`npm run dev`). They are hidden in the build that runs on the live site.
 
 ## Local development

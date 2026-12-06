@@ -259,12 +259,7 @@ export default function Calendar() {
                   <div
                     key={activity.id}
                     className="wq-calendar-activity"
-                    role="button"
-                    tabIndex={0}
                     onClick={() => setDetailsId(activity.id)}
-                    onKeyDown={event => {
-                      if (event.key === 'Enter') setDetailsId(activity.id);
-                    }}
                   >
                     <div className="wq-calendar-activity-title">
                       <CategoryDot color={category?.color} />
@@ -286,6 +281,17 @@ export default function Calendar() {
                     <p>{activity.notes}</p>
 
                     <div className="wq-calendar-activity-actions">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={event => {
+                          event.stopPropagation();
+                          setDetailsId(activity.id);
+                        }}
+                      >
+                        Details
+                      </Button>
+
                       <Button
                         size="sm"
                         variant="secondary"
