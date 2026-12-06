@@ -16,16 +16,8 @@ Passing the manual tests does not establish that these previously documented iss
 - **Who fixes it:** Dev 1 — Hammad Albalawi, owner of deployment and hosting configuration.
 - **Status:** Known hosting limitation. No hosting change or resolution was reported.
 
-## KI-02 — Nested interactive controls on Calendar
 
-- **Where — page:** Calendar — `/calendar`.
-- **Where — file:** `src/pages/student/Calendar.jsx`.
-- **What happens:** The Calendar contains buttons inside an element with `role="button"`. The previous project review identified this as an accessibility-checker finding. Nested interactive controls can create confusing focus and activation behavior for keyboard and assistive-technology users.
-- **Solution:** Restructure the day container so that interactive controls are not nested inside another interactive control. Use a non-interactive wrapper with separate buttons for day selection and activity actions. Preserve appropriate labels, visible focus and keyboard behavior, then repeat the accessibility checks.
-- **Who fixes it:** Dev 1 — Hammad Albalawi, owner of `src/pages/student/Calendar.jsx`.
-- **Status:** Previously reported accessibility issue; no source-code fix was reported. The successful manual test results do not confirm that the nested-control structure has been corrected.
-
-## KI-03 — Plain-text demo passwords
+## KI-02 — Plain-text demo passwords
 
 - **Where — page:** Login — `/`; affects authentication for the student, mentor and admin demo accounts.
 - **Where — files:** `src/data/users.json` contains the mock account data; `server/seed/run.js` loads the seed data; `server/routes/accounts.js` handles account authentication.
