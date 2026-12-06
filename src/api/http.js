@@ -1,6 +1,6 @@
 // src/api/http.js  (FROZEN) - the only place that calls fetch.
 // Every developer's own api file (src/api/<slice>.js) uses these functions.
-export const API_URL = "http://localhost:8080/api";
+export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
 
 // Result: { ok: true, data } or { ok: false, status, error }. The page shows `error` as it is.
 export async function apiRequest(method, path, userId, body) {

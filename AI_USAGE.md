@@ -85,3 +85,118 @@
 **Verification:** `npm run check:contracts` and `npm run build` passed for each piece, and each page was tried in a local browser (light mode, dark mode in places, and phone width) before its PR was merged.
 
 **Evidence:** the full session is `conversations/C05-Fahad-Claude-Code-Session-1.raw.jsonl` in the team evidence ZIP, with a text export as `.md` and `.pdf` (images only in the `.jsonl`; only my email address is redacted; the export ends at the time it was made). Artifacts `A14` to `A27` in `artifacts/fahad-altuwayjiri/` are the 14 commits above as patches.
+
+## Phase 5 – Back-End
+
+Each developer's own record is in `ai-usage/`; the four are put together here as they are.
+
+### Dev 1: Hammad Albalawi (activities and reports)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic Claude) as a coaching and coding assistant, in the same session as Phase 4 (the model name is in the session export, row C02 of the Phase 5 AI declaration). Claude in the claude.ai web chat (Project "SWE363") wrote the Phase 5 shared agreements, the code guide and the starter kit documents that I followed (declared in the Phase 5 AI declaration, rows C03 and A09).
+- **What I used them for (design, code, tests, docs, debugging):** coaching one file at a time with TODO templates; reviewing my code and finding bugs (real-date check, query dates, report range); testing the routes with a stand-in for MongoDB and the pages in a browser; writing the API document, the test requests, the front-end API file and the page wiring; Git help.
+- **Files where AI helped (paths):**
+  - Written by me, then reviewed and corrected with AI: `server/validators/activity.js` (AI added the real-date checks `isRealDate` and `isRealDateTime` and the `validateDates` function), `server/routes/activity.js` (AI suggested the `from` and `to` check in `GET /api/activities`; I wrote the dashboard, reports and usage routes), `server/http/activity.http` (I wrote the first requests, AI added the missing error requests and the `EXPECTED` lines).
+  - Written by AI in full: `docs/api-activity.md`, `src/api/activity.js`, and the wiring of `src/pages/student/Activities.jsx`, `src/pages/student/Calendar.jsx`, `src/pages/student/Dashboard.jsx`, `src/pages/student/Reports.jsx`, `src/pages/student/activities/ActivityFormModal.jsx` and `src/pages/admin/AdminDashboard.jsx` (Phase 4 markup and CSS kept; `useData()` replaced by requests to the API).
+  - Commits that contain AI help carry the line `AI-assisted: Claude`.
+- **What I checked or changed myself:** I ran `npm run seed` and `npm start` on a real MongoDB and ran every request of `activity.http` against it; I compared each answer with its `EXPECTED` line. After the page wiring I downloaded the files and tested every page myself in the browser against the real MongoDB: Activities, Calendar, Dashboard, Reports and the Administration dashboard (adding, editing and deleting activities, the filters, the date ranges and the error messages).
+- **I can explain every line I committed:** yes. I read and studied the code before I used it, including the files that the AI wrote, and I can explain it.
+
+### Dev 2: Fahad Altuwayjiri (categories, announcements and profile)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Claude Opus 5.5), in the Claude desktop app on my laptop, in the same session I used for Phase 4. No other AI tool or autocomplete.
+- **What I used them for (design, code, tests, docs, debugging):**
+  - going through the Phase 5 work split, the code guide and the starter kit with me, and planning my slice step by step
+  - Day 0 setup: installing MongoDB locally (with my approval), seeding and starting the server
+  - writing my validator, my 17 routes, the REST Client file, the API document and the front-end API file, and wiring my six pages
+  - testing: scripts against a freshly seeded database for every endpoint and error, a runner that checks my `.http` file from top to bottom, and browser tests of my pages with the API running
+  - debugging: it found that the kit's seed stores categories in a random order (reported to the team leader) and sorted my lists by `_id` to keep seed order
+  - drafting commit messages, PR descriptions and this file for me to look over
+- **Files where AI helped (paths):**
+  - `server/validators/category.js`
+  - `server/routes/catalog.js`
+  - `server/http/catalog.http`
+  - `docs/api-catalog.md`
+  - `src/api/catalog.js`
+  - `src/pages/student/Categories.jsx`, `src/pages/admin/AdminCategories.jsx`, `src/pages/admin/AdminAnnouncements.jsx`, `src/pages/mentor/MentorAnnouncements.jsx`, `src/pages/student/Profile.jsx`, `src/pages/student/profile/ProfileCard.jsx` (MentorProfile uses ProfileCard)
+  - this file
+  - The starter kit files (commit `a47609b`) were added unchanged from the team leader's kit; the AI did not write them.
+- **What I checked or changed myself:**
+  - I decided the order of work, reviewed every piece before committing it, and made every commit and push from my own account (one branch and one pull request per step, each under 400 changed lines).
+  - I checked that the error texts are the same as my Phase 4 validator, so the pages show `res.error` unchanged.
+  - I checked the "done when" points of my task sheet: Reading of s1 shows 4 activities and 1 goal and moves them on delete, duplicate and empty names return the exact texts, publish and unpublish change what a student and a mentor see, and a used email is rejected.
+  - Every step passed `npm test`, `npm run build` and `npm run check:contracts`, and `catalog.http` runs top to bottom on a fresh seed (68 of 68).
+  - Commits with AI help end with `Assisted-by: Claude Code (Claude Opus 5.5)`.
+- **I can explain every line I committed:** yes
+
+### Dev 3: Abdallah Al-Mogbel (goals, feedback and moderation)
+
+- **AI tools used (name and version, or "none"):**
+  - OpenAI ChatGPT (GPT-6 family, including GPT-6.2), used through the ChatGPT web interface during Phase 5 development in November and December 2026. The exact model version of the first conversation is unconfirmed. ChatGPT generated code primarily as text, which I manually integrated into the repository.
+
+- **What I used them for (design, code, tests, docs, debugging):**
+  - Understanding the Phase 5 requirements, API contracts, database models, shared helpers and Dev 3 responsibilities.
+  - Providing guidance for setting up the backend, MongoDB and Git branch.
+  - Generating and revising server-side validators for goals, feedback, reports, moderation decisions and shared date ranges.
+  - Identifying and preserving existing Phase 4 error messages and proposing messages for new validation cases.
+  - Generating all 11 REST API endpoints assigned to Dev 3.
+  - Generating REST Client requests for successful operations, validation errors, authentication, ownership, sharing permissions and moderation.
+  - Writing API documentation, including request and response examples, status codes and error messages.
+  - Generating frontend API functions using the starter kit's HTTP helper.
+  - Connecting the Goals, Feedback, MentorGoal, MentorStudent and AdminReports pages and their related dialogs to the backend.
+  - Reviewing integration requirements, identifying limitations and providing testing guidance.
+  - Providing Git commands, commit messages and troubleshooting Git errors.
+  - Preparing this AI usage declaration based on both Phase 5 development conversations.
+
+- **Files where AI helped (paths):**
+  - Backend validation: `server/validators/goal.js`.
+  - Backend routes: `server/routes/goals.js`.
+  - API testing: `server/http/goals.http`.
+  - API documentation: `docs/api-goals.md`.
+  - Frontend API functions: `src/api/goals.js`.
+  - Student pages and forms: `src/pages/student/Goals.jsx`, `src/pages/student/goals/GoalFormModal.jsx`, `src/pages/student/Feedback.jsx` and `src/pages/student/feedback/ReportDialog.jsx`.
+  - Mentor pages: `src/pages/mentor/MentorGoal.jsx` and `src/pages/mentor/MentorStudent.jsx`.
+  - Administrator page: `src/pages/admin/AdminReports.jsx`.
+  - AI usage documentation: `ai-usage/phase5-dev3.md`.
+
+- **What I checked or changed myself:**
+  - I specified the requirements, validation rules, validation order, ownership restrictions, response formats and error messages for each implementation task.
+  - I instructed ChatGPT to follow the Phase 5 work split, code guide and dependencies document and to use the concepts covered in zyBooks chapters 6 and 7.
+  - I required the original Phase 4 error messages to remain unchanged and requested appropriate replacements for validation messages that were missing.
+  - I manually integrated the AI-generated code into the repository.
+  - I limited the implementation to my assigned files and required the frozen starter kit, AuthContext, DataContext and other developers' files to remain unchanged.
+  - I required the frontend integration to preserve the existing Phase 4 markup and CSS, display server error messages unchanged and reload data after successful operations.
+  - I tested the application locally using MongoDB and the backend server. From the repository root, I used `cd server`, `npm run seed`, `npm test` and `npm start`. I started the React frontend separately using `npm run dev` from the repository root.
+  - I tested the API endpoints and connected frontend pages in the locally hosted environment.
+  - ChatGPT also provided validation checks, tests using stubbed dependencies and testing procedures during development. These were separate from my live local testing.
+  - I requested separate Git commits for implementation tasks and AI attribution in commit messages containing AI-assisted code.
+
+- **I can explain every line I committed:** yes
+
+- **Evidence:** Both Phase 5 ChatGPT development conversations are included in my individual AI evidence submission. The conversations document the prompts, generated code, revisions, implementation explanations and testing guidance. The AI-generated code was primarily provided as text and manually integrated into the repository.
+
+### Dev 4: Saeed Ibrahim Alorayj (accounts and sharing)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic), one cloud session started on 4 December 2026. It is separate from the ChatGPT/Codex conversation I used in Phase 4.
+- **What I used them for (design, code, tests, docs, debugging):** reading the team's Phase 5 work split, code guide and dependencies against the repository; drafting the accounts validator and routes from my Phase 4 rules and messages; writing the REST Client requests; drafting the API document; writing `src/api/accounts.js` and connecting my six pages (Login, Sharing, MentorHome, MentorRequests, MentorStudents, AdminUsers) to the API, including the server check of the saved session; updating my Phase 4 check scripts for pages that now load from the server; testing every request and the pages in a browser (Playwright) against a temporary in-memory stand-in for the database, because the tool's environment could not run MongoDB. The stand-in and browser test scripts were not committed.
+- **Files where AI helped (paths):** `server/validators/account.js`, `server/routes/accounts.js`, `server/http/accounts.http`, `docs/api-accounts.md`, `src/api/accounts.js`, `src/context/AuthContext.jsx`, `src/App.jsx`, `src/routes.jsx`, `src/dev/DevelopmentTools.jsx`, `src/pages/auth/LoginPage.jsx`, `src/pages/student/Sharing.jsx`, `src/pages/mentor/MentorHome.jsx`, `src/pages/mentor/MentorRequests.jsx`, `src/pages/mentor/MentorStudents.jsx`, `src/pages/mentor/useMentorRequests.js`, `src/pages/admin/AdminUsers.jsx`, `scripts/check-sharing-page.mjs`, `scripts/check-mentor-pages.mjs`, `scripts/check-admin-users.mjs`, this file.
+- **What I checked or changed myself:** I ran MongoDB and the server on my Windows computer, seeded the database, sent the 64 requests of `server/http/accounts.http` myself from top to bottom, and reviewed the results: every status matched its title, and the last request showed that suspending Mentor A changed r3 to `revoked`. With the same setup and `npm run dev`, I tested the Login and Sharing pages in the browser: login errors, student login, sending a request to Mentor C, the duplicate error, cancel and revoke, and a newly registered account; cancel and revoke stayed after a page reload. I then tested the mentor and admin pages the same way: as a mentor I accepted a student's request, declined a request and ended a sharing, and the changes stayed after a page reload; as an administrator I checked the role, status and search filters, edited an account, saw the duplicate email rejected, and suspended and reactivated an account.
+- **I can explain every line I committed:** yes
+
+## Phase 6 – Deployment
+
+Each developer's own record is in `ai-usage/` (`phase6-dev1.md` to `phase6-dev4.md`). The records of the other members are added here when they are finished.
+
+### Dev 1: Hammad Albalawi (hosting, cloud database and environment variables)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic Claude) as a coaching and coding assistant, in the same session as Phases 4 and 5 (the model name is in the session export, which is part of the Phase 6 evidence ZIP). No other AI tool was used for Phase 6.
+- **What I used them for (design, code, tests, docs, debugging):** planning the Phase 6 work split with the team (the work split, the dependencies document and the status file); explaining step by step how to set up MongoDB Atlas, load the seed data and deploy the back-end and the front-end on Render, with the settings to type; two small code changes (the API address and the login preview buttons); writing `docs/DEPLOYMENT.md`; helping to find why a refreshed page answered "Not Found" and why a merged change did not appear on the site; Git help.
+- **Files where AI helped (paths):**
+  - `src/api/http.js`: the API address is read from `VITE_API_URL`. The AI gave the line; I made the change myself.
+  - `src/pages/auth/LoginPage.jsx`: the two preview buttons are shown only in development (`import.meta.env.DEV`). The AI wrote the changed file; I copied it into the project.
+  - `public/_redirects`: suggested by the AI for page refresh. It does not work on Render (it is a Netlify file), so it has no effect; the rule that works is in the Render dashboard.
+  - `docs/DEPLOYMENT.md`: written by the AI from what we did together; I read it and committed it.
+  - `AI_USAGE.md` (the Phase 6 section) and this file.
+  - Not in the repository: the Phase 6 work split, dependencies document and status file (PDFs), written by the AI for the team.
+- **What I checked or changed myself:** I created the accounts and did all the settings in the MongoDB Atlas and Render dashboards myself (cluster, database user, network access, the two Render services, the environment variables `MONGODB_URI` and `VITE_API_URL`, and the rewrite rule), and I ran the seed against the cloud database from my own computer. No secret was shown to the AI tool: the connection string, the database password and the hosting tokens stayed in my own terminal window and in the dashboards, and I covered them in every screenshot. I tested the live site: the student dashboard and Reports pages (the numbers matched the seed data), the Calendar, the mentor home and shared students pages, and the administrator dashboard; I found that a refreshed page answered "Not Found" and fixed it with the rewrite rule in the Render dashboard, and I made the preview-button change and deployed it myself with Manual Deploy.
+- **I can explain every line I committed:** yes. I reviewed all the files with the assistant before I committed them, and I can explain them.
+- **Evidence:** the full Claude Code session export is in the Phase 6 evidence ZIP.

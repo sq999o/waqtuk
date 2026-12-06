@@ -81,13 +81,14 @@ export default function LoginPage() {
               value={credentials.password} onChange={changeLogin('password')} placeholder="Enter your password" />
             <Button type="submit" fullWidth disabled={busy}>Log In</Button>
           </form>
-          <section className="wq-login-preview" aria-labelledby="login-preview-title">
+          {/* Development only: these buttons sign in without a password, so the live site never shows them. */}
+          {import.meta.env.DEV && <section className="wq-login-preview" aria-labelledby="login-preview-title">
             <h3 id="login-preview-title">Preview the other roles</h3>
             <div className="wq-login-preview-buttons">
               <Button variant="secondary" disabled={busy} onClick={() => preview('m1', 'mentor')}>Mentor view</Button>
               <Button variant="secondary" disabled={busy} onClick={() => preview('a1', 'admin')}>Administrator view</Button>
             </div>
-          </section>
+          </section>}
         </Card>
         <Card title="Create an account" className="wq-login-card">
           <form className="wq-login-form" aria-label="Create an account" onSubmit={submitRegistration} noValidate>
