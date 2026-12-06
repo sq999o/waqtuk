@@ -16,6 +16,7 @@ const { makeId } = require("../shared/ids");
 const { TODAY } = require("../shared/time");
 const { clean, cleanAll } = require("../shared/clean");
 const { fail, failFromException } = require("../shared/http");
+const { hashPassword, verifyPassword } = require("../shared/password");
 
 const router = express.Router();
 
@@ -53,7 +54,8 @@ router.post("/auth/register", async function (req, res) {
       // A student starts with his own name as the name mentors see; he can change it later.
       mentorName: role === "student" ? name : "",
       email: normalizeEmail(body.email),
-      password: body.password,
+      // Only the hash is stored, never the password itself.
+      password: hashPassword(body.password),
       role: role,
       status: "active"
     });
@@ -75,7 +77,7 @@ router.post("/auth/login", async function (req, res) {
 
     const user = await User.findOne({ email: normalizeEmail(req.body.email) });
 
-    if (user === null || user.password !== req.body.password) {
+    if (user === null || !verifyPassword(req.body.password, user.password)) {
       return fail(res, 401, messages.invalidCredentials);
     }
 
