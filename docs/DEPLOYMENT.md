@@ -36,6 +36,7 @@ The values are set in the Render dashboard (Environment). They are never written
 | --- | --- | --- |
 | `MONGODB_URI` | back-end service | connection string of the Atlas database (secret) |
 | `PORT` | back-end service | set by Render itself; the server reads it (`8080` is only the default for local work) |
+| `CLIENT_ORIGIN` | back-end service | address of the front-end, `https://waqtuk-app.onrender.com` (no slash at the end). When it is set, only that site may call the API from a browser. If it is not set, every site is allowed (local work) |
 | `VITE_API_URL` | front-end static site | address of the API, `https://waqtuk.onrender.com/api`. It is read when the front-end is built (`src/api/http.js`) |
 
 If `VITE_API_URL` is not set, the front-end uses `http://localhost:8080/api`, which is what local development needs.

@@ -7,7 +7,12 @@ const { connect } = require("./db");
 
 const app = express();
 
-app.use(cors());
+app.disable("x-powered-by");
+
+// CLIENT_ORIGIN (optional): the address of the front-end, for example https://waqtuk-app.onrender.com.
+// When it is set only that site may call the API from a browser; when it is not set every site may (local work).
+const clientOrigin = process.env.CLIENT_ORIGIN;
+app.use(cors(clientOrigin ? { origin: clientOrigin.split(",").map(o => o.trim()) } : {}));
 app.use(morgan("dev"));
 app.use(express.json());
 
