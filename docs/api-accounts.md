@@ -287,7 +287,8 @@ The kit's `User` model has no field for the reason, so the server checks it but 
 
 ## Known limits
 
-Passwords are stored and compared as plain text, and the signed-in user is the id the browser sends in
-`X-User-Id`. This follows what the course chapters teach and is not production security; a real deployment
-would hash the passwords and use signed tokens. Every request in this document runs from `accounts.http`;
+Passwords are stored as salted scrypt hashes: `POST /api/auth/register` saves a hash and
+`POST /api/auth/login` checks the password against it (`server/shared/password.js`, added by the team
+leader in Phase 6). The signed-in user is still the id the browser sends in `X-User-Id`. This follows what
+the course chapters teach and is not production security; a real deployment would use signed tokens. Every request in this document runs from `accounts.http`;
 no Postman or cURL request was needed.

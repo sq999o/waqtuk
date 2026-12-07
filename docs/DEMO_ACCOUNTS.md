@@ -28,7 +28,7 @@ You can also create a new student or mentor account from the login page (Registe
 
 ## Good to know
 
-- **The first request can take about half a minute.** The free back-end sleeps when idle; after the first login everything is fast (see `docs/KNOWN_ISSUES.md`, KI-01).
+- **The first request can take up to about 50 seconds.** The free back-end sleeps when idle, so open the site a minute before a demo; after the first login everything is fast (see `docs/KNOWN_ISSUES.md`, KI-01).
 - **The data is shared.** Everyone who signs in with a demo account sees and changes the same data. The leader can reset it with `npm run seed` (`docs/DEPLOYMENT.md`).
-- **The password is public on purpose.** It is mock data for testing. In the database every password is stored only as a salted hash (`docs/api-accounts.md`, section "Passwords"). Do not register on the live site with a password you use anywhere else.
+- **The password is public on purpose.** It is mock data for testing. In the database every password is stored only as a salted scrypt hash (`server/shared/password.js`, see `docs/DEPLOYMENT.md`). Do not register on the live site with a password you use anywhere else.
 - The two preview buttons of the login page (sign in without a password) exist only in local development and are not on the live site.
