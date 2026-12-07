@@ -4,6 +4,7 @@
 const path = require("path");
 const mongoose = require("mongoose");
 const { connect } = require("../db");
+const { hashPassword } = require("../shared/password");
 
 const User = require("../models/User");
 const Category = require("../models/Category");
@@ -55,6 +56,11 @@ async function run() {
 
     if (unknown.size > 0) {
       console.log("WARNING " + file + ": fields not in the schema and not saved: " + [...unknown].join(", "));
+    }
+
+    // The JSON file keeps the readable demo password; only the hash goes into the database.
+    if (Model === User) {
+      records = records.map(record => ({ ...record, password: hashPassword(record.password) }));
     }
 
     await Model.deleteMany({});
