@@ -4,7 +4,7 @@ Owner: Dev 2 (Fahad Altuwayjiri). Phase 6 rubric parts: environment variables an
 security measures (10), performance (10).
 
 This file says what Waqtuk protects and how, what was checked, and what it does not protect yet. "Live" means
-checked on the deployed site on 6 Dec 2026: https://waqtuk-app.onrender.com (front-end) and
+checked on the deployed site on 6 Dec 2026 (CORS and the API headers again on 7 Dec 2026, after `a08af7b`): https://waqtuk-app.onrender.com (front-end) and
 https://waqtuk.onrender.com/api (back-end). How the site is deployed is in `docs/DEPLOYMENT.md`.
 
 ## 1. Summary
@@ -18,7 +18,8 @@ https://waqtuk.onrender.com/api (back-end). How the site is deployed is in `docs
 | Roles and ownership | Checked on the server for every route (section 4) |
 | Input validation | On the server for every input, with the same messages as the pages (section 4) |
 | Passwords in answers | Never sent back (section 4) |
-| CORS | Open to every site, also live; a tested fix is proposed (section 5) |
+| CORS | Live: only the front-end address is allowed (section 5) |
+| Stored passwords | Salted scrypt hashes, not plain text (section 4) |
 | HTTPS and mixed content | Live: both parts use HTTPS, `http://` redirects, no mixed content on the login page and the student pages (section 6) |
 | Production build | Minified, no images, no source maps, no development tools; it does contain the mock seed data (section 7) |
 | Package vulnerabilities | Server: none. Front-end: one router advisory, not reachable in our use (section 8) |
@@ -32,17 +33,16 @@ Values are set in the Render dashboard, never in a file in Git. Only the names a
 | `MONGODB_URI` | back-end (`server/db.js`) | yes | `mongodb://127.0.0.1:27017/waqtuk` (local MongoDB) | The Atlas connection string. Only the leader has it. |
 | `PORT` | back-end (`server/server.js`) | no | `8080` | Render sets it. |
 | `VITE_API_URL` | front-end build (`src/api/http.js`) | no | `http://localhost:8080/api` | Written into the built JavaScript, so it must never hold a secret. Live it is `https://waqtuk.onrender.com/api`. |
-| `CLIENT_ORIGIN` | back-end (proposed, section 5) | no | every site allowed, as today | Not used by the code yet. |
+| `CLIENT_ORIGIN` | back-end (`server/server.js`) | no | every site allowed (local work) | Address of the front-end, for CORS (section 5). Live it is `https://waqtuk-app.onrender.com`. |
 
-The list in `docs/DEPLOYMENT.md` was compared with the code (every `process.env` and `import.meta.env`): the three
+The list in `docs/DEPLOYMENT.md` was compared with the code (every `process.env` and `import.meta.env`): the four
 variables it names are the only ones the code reads, so it is complete. `import.meta.env.DEV` is set by Vite itself.
 
-## 3. Repository audit (6 Dec 2026, main `c55438d`)
+## 3. Repository audit (7 Dec 2026, main `a08af7b`)
 
-What was searched, in every tracked file and in all 285 commits of all branches (`git grep` on each commit):
-MongoDB addresses with a user name and password, Atlas host names, AWS, Google, OpenAI, Anthropic, GitHub, Slack and Render key
-formats, and private keys. Bearer tokens and `api_key`, `secret` or `token` set to a long value were searched on
-5 Dec 2026 (259 commits).
+What was searched, in every text file of `a08af7b` and in all 307 commits of all branches (`git grep` on each commit):
+MongoDB addresses with a user name and password, Atlas host names, AWS, Google, OpenAI, Anthropic, GitHub, Slack and
+Render key formats, private keys, bearer tokens, and `api_key`, `secret` or `token` set to a long value.
 
 | Check | Result |
 | --- | --- |
@@ -51,7 +51,7 @@ formats, and private keys. Bearer tokens and `api_key`, `secret` or `token` set 
 | `.env` files ever committed | only `server/.env.example` (the starter kit's), which holds the local default and `[REDACTED]` |
 | Database addresses in files | only the local default `mongodb://127.0.0.1:27017/waqtuk` (README, `DEPLOYMENT.md`, `.env.example`, `db.js`) |
 | Passwords in files | only the seed demo password of the mock accounts (listed in `docs/DEPLOYMENT.md`) |
-| `.gitignore` | ignores `node_modules`, `dist` and `.env`. It no longer ignores `.env.*` and `*.log` (the Phase 4 file did), so a file such as `server/.env.local` or `.env.production` would not be ignored. Proposed to the leader: add `.env.*`, `!.env.example` and `*.log` back. |
+| `.gitignore` | ignores `node_modules`, `dist`, `.env`, `.env.*` and `*.log`, and keeps `.env.example`. Checked with `git check-ignore`: `server/.env.local`, `.env.production` and `server.log` are ignored. The last two rules were missing and were put back in PR #88. |
 
 If a secret is ever shown anywhere (a file, a commit, a chat, a screenshot), it is changed at once in the host
 and in MongoDB Atlas; removing it from Git is not enough.
@@ -75,6 +75,10 @@ and in MongoDB Atlas; removing it from Git is not enough.
   from the body.
 - **Passwords are never sent back.** Login, register, the administrator's user list and `/api/me` remove the
   `password` field before answering.
+- **Passwords are stored as hashes.** `server/shared/password.js` uses scrypt from Node with a random salt for each
+  password, and compares in constant time. Register and the seed script store only the hash, and login checks against
+  it; an old plain-text value never matches. `server/test/password.test.js` passes. The records of the live database
+  were not opened; the demo logins on the live site work after the change (`docs/TEST_REPORT.md`).
 - **Errors do not leak details.** Known errors answer `{ "error": "message" }`; unexpected ones answer 400 with the
   error text and no stack trace. Live, a request with broken JSON answers a plain "Bad Request" page without a
   stack trace.
@@ -83,11 +87,8 @@ and in MongoDB Atlas; removing it from Git is not enough.
 
 ## 5. CORS
 
-Today `server/server.js` uses `app.use(cors())`, so every site gets `Access-Control-Allow-Origin: *`, and every
-answer carries `X-Powered-By: Express`. The live back-end does the same: a request with the origin
-`https://evil.example` was allowed, for a normal request and for the preflight of a `PUT` with `X-User-Id`.
-
-Proposed to the leader (the file is a kit file), replacing that one line:
+Until `a08af7b`, `server/server.js` used `app.use(cors())`: every site got `Access-Control-Allow-Origin: *`, and every
+answer carried `X-Powered-By: Express`. This review proposed the change below, and the leader applied it (PR #88):
 
 ```js
 app.disable("x-powered-by");
@@ -95,20 +96,21 @@ const clientOrigin = process.env.CLIENT_ORIGIN;
 app.use(cors(clientOrigin ? { origin: clientOrigin.split(",").map(o => o.trim()) } : {}));
 ```
 
-Tested on a copy of the server before proposing it:
+Status: **applied** in `a08af7b` and live. On the live back-end `CLIENT_ORIGIN` is `https://waqtuk-app.onrender.com`.
+When it is not set (local work), every site is allowed.
 
-| `CLIENT_ORIGIN` | Front-end origin | Another site | `X-User-Id` in the preflight |
-| --- | --- | --- | --- |
-| not set (local work) | allowed (`*`, as today) | allowed (as today) | allowed |
-| `https://waqtuk.example` | allowed | blocked (no `Access-Control-Allow-Origin`) | allowed |
+Live check on 7 Dec 2026, a `GET` of `/api/health` and the preflight of a `PUT` of `/api/me` with `X-User-Id`:
 
-`X-Powered-By` is gone in both cases. CORS only stops other web pages from reading answers in a browser; it does
-not stop a script outside a browser. Sign-in and the server checks of section 4 are what protect the data.
+| Origin of the request | `Access-Control-Allow-Origin` in the answer | In a browser |
+| --- | --- | --- |
+| `https://waqtuk-app.onrender.com` | `https://waqtuk-app.onrender.com` | allowed |
+| `https://evil.example` | none | blocked |
+| `http://waqtuk-app.onrender.com` (not HTTPS) | none | blocked |
+| `http://localhost:5173` | none | blocked |
 
-To use it, the leader sets `CLIENT_ORIGIN` to `https://waqtuk-app.onrender.com` (no slash at the end) on the back-end
-service and deploys it. Local work does not change.
-
-Status on 6 Dec 2026: recommended, not applied (`server/server.js` on `main` still has `app.use(cors())`).
+`X-Powered-By` is gone from the live answers. CORS only stops other web pages from reading answers in a browser; it does
+not stop a script outside a browser. The server checks of section 4 protect the data, with the limit of `X-User-Id` in
+section 9.
 
 ## 6. HTTPS and mixed content (live, 6 Dec 2026)
 
@@ -121,11 +123,11 @@ Status on 6 Dec 2026: recommended, not applied (`server/server.js` on `main` sti
 | Mixed content on the nine signed-in student pages | none: no file or API call used `http://`, and the console shows no mixed-content warning. The mentor and administrator pages were not opened; they use the same API address |
 | Opening `/reports`, `/activities` and `/admin/users` directly | 200, the application page |
 | Headers of the front-end | `Strict-Transport-Security` and `X-Content-Type-Options: nosniff` (added by the host); no Content-Security-Policy |
-| Headers of the API | no `Strict-Transport-Security`; `X-Powered-By: Express` is shown (section 5) |
+| Headers of the API | no `Strict-Transport-Security`; `X-Powered-By` is removed (7 Dec 2026, section 5) |
 
 ## 7. Production build and performance
 
-`npm run build` on 6 Dec 2026 (main `c55438d`):
+`npm run build` on 7 Dec 2026 (the front-end of `a08af7b`):
 
 | File | Size | Gzip |
 | --- | --- | --- |
@@ -155,13 +157,14 @@ Live speed on 6 Dec 2026, from one laptop in one place, with the back-end awake:
 | Reports, the same | 0.81 to 1.21 s |
 
 The three pages were opened signed in as the demo student, with the files already in the browser cache. A first visit
-also downloads the JavaScript and CSS files. The first request after the back-end slept was not measured here; `docs/DEPLOYMENT.md` gives about half a minute.
+also downloads the JavaScript and CSS files. The first API
+request after a long pause took 17.9 s (one request, 7 Dec 2026); `docs/DEPLOYMENT.md` gives about half a minute.
 The host sends the files with `max-age=0`, so the browser asks again on each visit and gets a short "not changed" answer.
 
 Possible improvement, not needed now: load each page's code only when it is opened (`React.lazy`), which would
 make the first download smaller than 120 kB.
 
-## 8. Package vulnerabilities (`npm audit`, 6 Dec 2026)
+## 8. Package vulnerabilities (`npm audit`, 7 Dec 2026)
 
 - **Server:** 0 vulnerabilities.
 - **Front-end:** `react-router-dom` 6.30.6 has advisories (open redirect in links and `useNavigate`, a
@@ -176,18 +179,17 @@ make the first download smaller than 120 kB.
   check a password or a token after login. The ids of the demo accounts are in this public project, so anyone can call
   the API as any of them, also as the administrator. Hiding the preview buttons does not change this. It follows what
   the course chapters teach.
-- **Plain passwords.** Passwords are stored and compared as plain text, also for accounts registered on the live site.
-  Nobody should register there with a password he uses anywhere else.
+- **Demo password.** The server stores only hashes, but the demo password itself is public: it is in
+  `src/data/users.json`, in the documents and in the live JavaScript (section 7). It is only for mock accounts.
 - **Demo data.** Anyone with the demo password can sign in and change the data. The leader can load the seed again.
 - **Database open to every address.** The Atlas network list allows `0.0.0.0/0`, because the free host has no fixed
   address. Only the user name and password in `MONGODB_URI` protect the database.
-- **CORS is open** until the change of section 5 is applied.
 - **No limit on repeated attempts.** Login and the other routes can be called many times in a row.
 - **Sleeping host.** The first request after a pause is slow (see `docs/KNOWN_ISSUES.md`).
 
 ## 10. What a real deployment would add
 
-1. Hashed passwords (for example bcrypt) and signed tokens or sessions instead of the `X-User-Id` header.
+1. Signed tokens or sessions instead of the `X-User-Id` header.
 2. A limit on login attempts and on requests per minute.
 3. Security headers (for example with helmet): Content-Security-Policy, HSTS, `X-Content-Type-Options`.
 4. A database user with only the rights the app needs, and MongoDB Atlas access limited to the host's addresses.
