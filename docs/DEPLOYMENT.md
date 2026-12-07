@@ -54,7 +54,7 @@ If `VITE_API_URL` is not set, the front-end uses `http://localhost:8080/api`, wh
 
 1. New Web Service, repository `sq999o/waqtuk`, branch `main`, region Frankfurt.
 2. Root Directory `server`, Build Command `npm install`, Start Command `npm start`, instance type Free.
-3. Environment variable `MONGODB_URI` with the Atlas connection string.
+3. Environment variables: `MONGODB_URI` with the Atlas connection string, and `CLIENT_ORIGIN` with `https://waqtuk-app.onrender.com` (no slash at the end), so that only the front-end may call the API from a browser.
 4. After the deploy, https://waqtuk.onrender.com/api/health answers `{"ok":true}`, and the log shows that the five slices were mounted (lookups, activity, catalog, goals, accounts).
 
 ### 3. Front-end (Render Static Site)
@@ -93,7 +93,7 @@ After a deploy that changes how passwords are stored, run the seed again (see "L
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| The first page or the first login takes about half a minute | The free back-end sleeps after a period without requests | Wait; the next requests are fast. Open the site a minute before a demo |
+| The first page or the first login takes 30 to 50 seconds | The free back-end sleeps after a period without requests | Wait; the next requests are fast. Open the site a minute before a demo |
 | "Not Found" when a page is refreshed or opened from a link | The rewrite rule is missing | Add the rule of step 3.4 |
 | "Cannot reach the server." on every page | The API address is wrong or the back-end is down | Check `VITE_API_URL`, redeploy the front-end, open the health address |
 | The pages are empty after a long idle time | The back-end was asleep | Reload after the first request answers |

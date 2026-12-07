@@ -184,7 +184,7 @@ Each developer's own record is in `ai-usage/`; the four are put together here as
 
 ## Phase 6 – Deployment
 
-Each developer's own record is in `ai-usage/` (`phase6-dev1.md` to `phase6-dev4.md`). The records of the other members are added here when they are finished.
+Each developer's own record is in `ai-usage/` (`phase6-dev1.md` to `phase6-dev4.md`). The record of each developer follows.
 
 ### Dev 1: Hammad Albalawi (hosting, cloud database and environment variables)
 
@@ -210,12 +210,13 @@ Each developer's own record is in `ai-usage/` (`phase6-dev1.md` to `phase6-dev4.
   - reviewing CORS, and writing and testing a proposed change on a separate small test server (not in the repository)
   - checking the production build, `npm audit` and the routes without sign-in
   - checking the live site: HTTPS, redirects, headers, CORS, mixed content, direct links and speed
-  - writing `docs/SECURITY.md` and drafting this file
+  - checking the live CORS and the repository again on 7 December, after the team leader applied the changes
+  - writing and updating `docs/SECURITY.md` and drafting this file
 - **Files where AI helped (paths):**
   - `docs/SECURITY.md`: written by the AI from the checks above
   - `ai-usage/phase6-dev2.md` (this file)
-  - No application code was changed. The CORS and `.gitignore` changes are only proposals to the team leader.
-- **What I checked or changed myself:** I gave the assistant the team documents and the live address, and told it to follow the new work split. I signed in on the live site myself as the demo student, so that the student pages could be checked and measured. I made the commit and the push of `docs/SECURITY.md` from my own account.
+  - I changed no application code myself. The CORS lines of `server/server.js` and the added `.gitignore` rules were written by the AI in my session as proposals; the team leader applied them (PR #88).
+- **What I checked or changed myself:** I gave the assistant the team documents and the live address, and told it to follow the new work split. I signed in on the live site myself as the demo student, so that the student pages could be checked and measured. I made the commits and the pushes of my files from my own account.
 - **I can explain every line I committed:** yes. The assistant explained `docs/SECURITY.md` to me section by section before I answered.
 - **Evidence:** rows F01 to F06 of the Phase 6 AI declaration; the Phase 6 part of my Claude Code session (F01) and the outputs are in `Fahad_Altuwayjiri/` in the Phase 6 evidence ZIP.
 
@@ -239,3 +240,13 @@ Each developer's own record is in `ai-usage/` (`phase6-dev1.md` to `phase6-dev4.
 - **Evidence:**
   - **C02 — ChatGPT session:** `Abdallah_Al-Mogbel/conversations/C02-Explain-Phase-6-Tasks.pdf`.
   - **A07 — Documentation artifacts:** `Abdallah_Al-Mogbel/artifacts/A07-Dev3-Phase6-Documentation.zip`, covering `docs/TEST_REPORT.md`, `docs/KNOWN_ISSUES.md`, `ai-usage/phase6-dev3.md` and my Phase 6 declaration content.
+
+### Dev 4: Saeed Ibrahim Alorayj (accounts and sharing)
+
+Never write a connection string, key or .env line here or in any AI tool: write [REDACTED].
+
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic), the same cloud session as my Phase 5 work (the model name is in the session export).
+- **What I used them for (design, code, tests, docs, debugging):** drafting a fix for the known issue "plain-text demo passwords" (KI-02) in pull request #84; the team leader merged his own fix instead (#87), so #84 was closed without merging, and the AI tool checked that the leader's fix passes `npm test` and every request of `server/http/accounts.http`; writing the demo accounts document; updating the password note in my API document; preparing my block of the AI declaration, my evidence folder and the Blackboard submission text.
+- **Files where AI helped (paths):** `docs/DEMO_ACCOUNTS.md` (new), `docs/api-accounts.md` (the "Known limits" note about passwords), this file (pull request #85). Pull request #84 (`server/shared/password.js`, `server/models/User.js`, `server/routes/accounts.js` and others) was closed and none of it is on `main`. Not in the repository: my block of the Phase 6 AI declaration, my evidence folder and the Blackboard submission text.
+- **What I checked or changed myself:** signing in on the live site with the three demo accounts
+- **I can explain every line I committed:** yes
