@@ -2,7 +2,9 @@
 
 Waqtuk is a student time and productivity tracker. A student logs what he did and when, sees where his time went, sets weekly goals and can share his progress with a mentor. An administrator manages users, categories, announcements and reported content.
 
-Course project: SWE 363, Team 15, Section 02, KFUPM. This repository holds the work of Phase 4 (front-end) and Phase 5 (back-end).
+Course project: SWE 363, Team 15, Section 02, KFUPM. This repository holds the work of Phase 4 (front-end), Phase 5 (back-end) and Phase 6 (deployment).
+
+**Live site:** https://waqtuk-app.onrender.com (API: https://waqtuk.onrender.com/api). The free back-end sleeps when idle, so the first request can take 30 to 50 seconds. Demo accounts are in [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md).
 
 ## Features
 
@@ -28,6 +30,7 @@ Course project: SWE 363, Team 15, Section 02, KFUPM. This repository holds the w
 | --- | --- |
 | Front-end | React 19, React Router 6, Vite 8, plain CSS with design tokens (light and dark mode) |
 | Back-end | Node.js, Express 4, Mongoose 8, MongoDB |
+| Hosting | MongoDB Atlas (free cluster) for the database, Render for the back-end (Web Service) and the front-end (Static Site) |
 | Tests | REST Client files for every endpoint, helper unit tests, contract and page check scripts |
 
 ## Phases
@@ -58,6 +61,19 @@ Read-only lists for every page (kit routes): `GET /api/lookups/categories`, `GET
 
 Every error is `{ "error": "message" }`. Status codes: 200, 201, 204, 400 (validation), 401 (not signed in), 403 (not allowed or suspended), 404 (not found).
 
+### Phase 6: deployment
+
+The application runs on the internet: the database on MongoDB Atlas, the back-end and the front-end on Render. The front-end reads the API address from the build setting `VITE_API_URL`, and the back-end only accepts calls from the front-end site (`CLIENT_ORIGIN`). Passwords are stored as salted scrypt hashes. The team also tested the live site, wrote down its limits and recorded a short demo video.
+
+| Topic | Owner | Document |
+| --- | --- | --- |
+| Deployment: services, settings, seed data, updates, problems | Dev 1 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Security, configuration and performance | Dev 2 | [docs/SECURITY.md](docs/SECURITY.md) |
+| Test report (desktop and two phones) | Dev 3 | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) |
+| Known issues and their status | Dev 3 | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) |
+| Demo accounts | Dev 4 | [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md) |
+| Short demo video | Dev 3 | [ShortDemoVideo/](ShortDemoVideo/) |
+
 ## Requirements
 
 - Node.js 20.19 or newer (or 22.12 or newer)
@@ -83,18 +99,22 @@ npm install
 npm run dev       # http://localhost:5173
 ```
 
-## Environment variables (back-end)
+## Environment variables
 
-Both are optional.
+All are optional for local work. On the live site they are set in the Render dashboard (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 | Name | Default | Meaning |
 | --- | --- | --- |
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017/waqtuk` | MongoDB connection string |
 | `PORT` | `8080` | Port of the server |
+| `CLIENT_ORIGIN` | not set (every site is allowed) | Address of the front-end. When set, only that site may call the API from a browser |
+| `VITE_API_URL` (front-end build) | `http://localhost:8080/api` | Address of the API, read when the front-end is built |
 
 To use Atlas: copy `server/.env.example` to `server/.env`, put your own connection string in it, and run `npm run start:env` (it uses Node's `--env-file` flag). `.env` is ignored by Git. Never commit or share a connection string.
 
 ## Demo accounts (mock data)
+
+More accounts and notes: [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md).
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -104,7 +124,7 @@ To use Atlas: copy `server/.env.example` to `server/.env`, put your own connecti
 
 ## How requests are authenticated
 
-`POST /api/auth/login` returns the user. The front-end sends the user's id in the header `X-User-Id` on every other request. This follows the course material and is not production security: passwords are stored as plain text in the mock data and anyone who knows an id can send it. A real deployment would add hashed passwords and signed tokens.
+`POST /api/auth/login` returns the user. The front-end sends the user's id in the header `X-User-Id` on every other request. This follows the course material and is not production security: anyone who knows an id can send it. Passwords are stored as salted scrypt hashes (`server/shared/password.js`); the readable demo password stays only in the mock data file `src/data/users.json`. A real deployment would add signed tokens or sessions.
 
 ## Scripts
 
@@ -147,13 +167,14 @@ src/
   utils/                  time, statistics, goals and validators
   data/                   seed JSON files (also loaded by npm run seed)
   styles/                 theme.css (light and dark tokens) and global.css
-docs/                     API documents (api-*.md) and the Phase 4 agreements
+docs/                     API documents (api-*.md), the Phase 4 agreements and the Phase 6 documents
+ShortDemoVideo/           short demo video of the live site
 design/                   design reference
 scripts/                  check scripts
-AI_USAGE.md               AI usage record of the project (sections for Phase 4 and Phase 5)
-ai-usage/                 AI usage record of Phase 5, one file per developer
+AI_USAGE.md               AI usage record of the project (one section per phase)
+ai-usage/                 AI usage records of Phase 5 and Phase 6, one file per developer
 ```
 
 ## AI usage
 
-The AI tools used in this project are declared in [AI_USAGE.md](AI_USAGE.md), with one section per phase (Phase 4 and Phase 5). The Phase 5 record of each developer is also in [ai-usage/](ai-usage/), one file per developer. The signed declarations and the full conversations are submitted through Blackboard.
+The AI tools used in this project are declared in [AI_USAGE.md](AI_USAGE.md), with one section per phase (Phase 4, Phase 5 and Phase 6). The Phase 5 and Phase 6 records of each developer are also in [ai-usage/](ai-usage/), one file per developer. The signed declarations and the full conversations are submitted through Blackboard.
