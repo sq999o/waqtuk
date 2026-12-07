@@ -1,0 +1,14 @@
+### Dev 1: Hammad Albalawi (hosting, cloud database and environment variables)
+
+- **AI tools used (name and version, or "none"):** Claude Code (Anthropic Claude) as a coaching and coding assistant, in the same session as Phases 4 and 5 (the model name is in the session export, which is part of the Phase 6 evidence ZIP). No other AI tool was used for Phase 6.
+- **What I used them for (design, code, tests, docs, debugging):** planning the Phase 6 work split with the team (the work split, the dependencies document and the status file); explaining step by step how to set up MongoDB Atlas, load the seed data and deploy the back-end and the front-end on Render, with the settings to type; two small code changes (the API address and the login preview buttons); writing `docs/DEPLOYMENT.md`; helping to find why a refreshed page answered "Not Found" and why a merged change did not appear on the site; Git help.
+- **Files where AI helped (paths):**
+  - `src/api/http.js`: the API address is read from `VITE_API_URL`. The AI gave the line; I made the change myself.
+  - `src/pages/auth/LoginPage.jsx`: the two preview buttons are shown only in development (`import.meta.env.DEV`). The AI wrote the changed file; I copied it into the project.
+  - `public/_redirects`: suggested by the AI for page refresh. It does not work on Render (it is a Netlify file), so it has no effect; the rule that works is in the Render dashboard.
+  - `docs/DEPLOYMENT.md`: written by the AI from what we did together; I read it and committed it.
+  - `AI_USAGE.md` (the Phase 6 section) and this file.
+  - Not in the repository: the Phase 6 work split, dependencies document and status file (PDFs), written by the AI for the team.
+- **What I checked or changed myself:** I created the accounts and did all the settings in the MongoDB Atlas and Render dashboards myself (cluster, database user, network access, the two Render services, the environment variables `MONGODB_URI` and `VITE_API_URL`, and the rewrite rule), and I ran the seed against the cloud database from my own computer. No secret was shown to the AI tool: the connection string, the database password and the hosting tokens stayed in my own terminal window and in the dashboards, and I covered them in every screenshot. I tested the live site: the student dashboard and Reports pages (the numbers matched the seed data), the Calendar, the mentor home and shared students pages, and the administrator dashboard; I found that a refreshed page answered "Not Found" and fixed it with the rewrite rule in the Render dashboard, and I made the preview-button change and deployed it myself with Manual Deploy.
+- **I can explain every line I committed:** yes. I reviewed all the files with the assistant before I committed them, and I can explain them.
+- **Evidence:** the full Claude Code session export is in the Phase 6 evidence ZIP.
