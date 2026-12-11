@@ -15,4 +15,4 @@ The hours below are my reported time for each phase. Approximate figures are mar
 | 9 December 2026 — work so far | Phase 7 | Reviewed the work split; prepared my source-code highlights, technologies table, GUI screenshots and annotations, and learning reflections with AI assistance; supplied and reviewed the information for my timesheet. | 3 |
 | **Total so far** | | | **Approximately 29 hours** |
 
-Dates for Phases 2–6 follow my AI declarations. The Phase 5 declaration gives a broad November–December period for backend work and 1–5 December for page wiring, so I have not invented more precise dates. Phase 7 records only the work completed so far.
+Dates for Phases 2–6 follow my AI declarations. The Phase 5 declaration gives a broad November–December period for backend work and 1–5 December for page wiring, so I have not invented more precise dates.
