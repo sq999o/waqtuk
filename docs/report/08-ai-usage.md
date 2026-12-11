@@ -31,7 +31,8 @@ AI tools were used in every milestone except where a member declared that he use
 | 6–7 | Claude Code (Claude Sonnet 5.5) | Hammad | Follow-up after the Phase 6 package: password hashing, Calendar button, CORS limit, `.gitignore`, README and AI usage updates | Password code, `server/server.js`, `Calendar.jsx`, README, `AI_USAGE.md` |
 | 7 | Claude Code (Claude Sonnet 5.5) | Hammad | The Phase 7 work split, a script for the student part of the demo video, drafts of his report files | Planning documents, demo script, `docs/report` files of Dev 1 |
 | 7 | Claude Code (Claude Opus 5.5) | Saeed | Preparing his part of the live presentation, choosing his Phase 7 tasks, drafts of his report files and of his declaration block | `docs/report/01-overview.md`, `04-code-dev4.md`, `05-open-source.md`, `06-learnings-dev4.md`, `07-timesheet-dev4.md` |
-| 7 | (each of Fahad and Abdallah adds or confirms his own line here) | | | |
+| 7 | ChatGPT (GPT-6 family) | Abdallah | Writing and editing report sections; checking technology versions and selecting code highlights; capture screenshots and write annotations; organising my own learning answers and reported hours; preparing AI declaration blocks and evidence; Git guidance | `docs/report/02-technologies.md`, `03-screenshots.md`, `images/`, `04-code-dev3.md`, `06-learnings-dev3.md`, `07-timesheet-dev3.md`; my Phase 7 declaration and evidence |
+fahd should insert his here
 
 ## ## Reflection
 
