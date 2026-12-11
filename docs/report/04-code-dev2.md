@@ -49,6 +49,7 @@ I chose this snippet from my catalog routes because it shows one rule checked in
 ```
 
 **Source file:** `server/routes/catalog.js`
+
 **Endpoint:** `DELETE /api/categories/:id?reassignTo=<category id>`
 
 ```javascript
