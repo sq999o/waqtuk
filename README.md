@@ -2,7 +2,7 @@
 
 Waqtuk is a student time and productivity tracker. A student logs what he did and when, sees where his time went, sets weekly goals and can share his progress with a mentor. An administrator manages users, categories, announcements and reported content.
 
-Course project: SWE 363, Team 15, Section 02, KFUPM. This repository holds the work of Phase 4 (front-end), Phase 5 (back-end) and Phase 6 (deployment).
+Course project: SWE 363, Team 15, Section 02, KFUPM. This repository holds the work of Phase 4 (front-end), Phase 5 (back-end), Phase 6 (deployment) and Phase 7 (demo video and final report).
 
 **Live site:** https://waqtuk-app.onrender.com (API: https://waqtuk.onrender.com/api). The free back-end sleeps when idle, so the first request can take 30 to 50 seconds. Demo accounts are in [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md).
 
@@ -73,6 +73,18 @@ The application runs on the internet: the database on MongoDB Atlas, the back-en
 | Known issues and their status | Dev 3 | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) |
 | Demo accounts | Dev 4 | [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md) |
 | Short demo video | Dev 3 | [ShortDemoVideo/](ShortDemoVideo/) |
+
+### Phase 7: demo video and final report
+
+The last milestone presents the finished project: a demo video of the live site and a final report.
+
+| Deliverable | Where |
+| --- | --- |
+| Demo video (YouTube, unlisted) | https://youtu.be/TfaMI9z86FI |
+| Final report (PDF and Word) | [docs/report/Waqtuk_Final_Report.pdf](docs/report/Waqtuk_Final_Report.pdf), [docs/report/Waqtuk_Final_Report.docx](docs/report/Waqtuk_Final_Report.docx) |
+| Report sources, one file per member and section | [docs/report/](docs/report/) |
+
+The report covers the project overview, technologies and tools, GUI screenshots, source code highlights, open-source reuse, learnings and reflections and the team time-sheet.
 
 ## Requirements
 
@@ -167,7 +179,7 @@ src/
   utils/                  time, statistics, goals and validators
   data/                   seed JSON files (also loaded by npm run seed)
   styles/                 theme.css (light and dark tokens) and global.css
-docs/                     API documents (api-*.md), the Phase 4 agreements and the Phase 6 documents
+docs/                     API documents (api-*.md), the Phase 4 agreements, the Phase 6 documents and the Phase 7 report (docs/report/)
 ShortDemoVideo/           short demo video of the live site
 design/                   design reference
 scripts/                  check scripts
